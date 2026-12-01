@@ -13,3 +13,5 @@ apps/desktop/
 *.cpp
 *.h
 *.py
+video/.cache/
+video/out/

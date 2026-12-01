@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Gomoku Stage</title>
+    <script>
+      window.MathJax = {
+        svg: { fontCache: "none" },
+        startup: { typeset: false },
+      };
+    </script>
+    <script src=".cache/vendor/tex-svg-full.js"></script>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --ink: #1c1c1c;
+        --muted: #8a8a8a;
+        --faint: #b8b8b8;
+        --grid: #cfcfcf;
+        --line: #e5e5e5;
+        --surface: #f5f5f5;
+        --blue: #2563eb;
+        --red: #dc2626;
+        --green: #16a34a;
+        --sans: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+        --mono: "Cascadia Mono", Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--sans);
+        -webkit-font-smoothing: antialiased;
+        font-variant-numeric: tabular-nums;
+      }
+      #stage {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        padding: 64px 96px 130px;
+      }
+      .scene-title {
+        font-size: 30px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        margin: 0 0 36px 0;
+      }
+      .mono {
+        font-family: var(--mono);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .hairline-box {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--bg);
+      }
+      .tex-slot {
+        display: inline-block;
+        line-height: 1;
+        color: var(--ink);
+      }
+      .tex-slot mjx-container {
+        margin: 0 !important;
+        padding: 0 !important;
+        display: inline-block !important;
+      }
+      .tex-slot svg {
+        overflow: visible;
+        vertical-align: middle;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script>
+      const COLUMNS = "ABCDEFGHJKLMNOPQRSTU";
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const easeOut = (t) => 1 - Math.pow(1 - clamp01(t), 3);
+      const prog = (t, start, dur) => easeOut((t - start) / Math.max(0.001, dur));
+
+      // Cache compiled MathJax SVG nodes and animate individual glyphs Manim-style.
+      const TEX_CACHE = new Map();
+      function getCompiledTex(latex, display) {
+        const key = (display ? "D:" : "I:") + latex;
+        if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
+        const node = window.MathJax.tex2svg(latex, { display });
+        for (const mml of node.querySelectorAll("mjx-assistive-mml")) {
+          mml.remove();
+        }
+        const svg = node.querySelector("svg");
+        if (svg) {
+          for (const p of svg.querySelectorAll("path")) {
+            p.setAttribute("pathLength", "1");
+          }
+        }
+        const entry = { node, html: node.outerHTML };
+        TEX_CACHE.set(key, entry);
+        return entry;
+      }
+
+      function texWrite(latex, progress, { display = true, sizePx = 22 } = {}) {
+        if (!latex) return "";
+        const entry = getCompiledTex(latex, display);
+        const p = clamp01(progress);
+        if (p <= 0.001) {
+          return `<div class="tex-slot" style="font-size:${sizePx}px;opacity:0">${entry.html}</div>`;
+        }
+        if (p >= 0.999) {
+          return `<div class="tex-slot" style="font-size:${sizePx}px">${entry.html}</div>`;
+        }
+        const clone = entry.node.cloneNode(true);
+        const glyphs = Array.from(clone.querySelectorAll("path, rect"));
+        const n = glyphs.length;
+        for (let k = 0; k < n; k++) {
+          const el = glyphs[k];
+          const delay = n > 1 ? 0.65 * (k / (n - 1)) : 0;
+          const u = clamp01((p * 1.65 - delay) / 0.65);
+          if (el.tagName.toLowerCase() === "path") {
+            const drawP = easeOut(clamp01(u / 0.68));
+            const fillP = easeOut(clamp01((u - 0.32) / 0.68));
+            const strokeAlpha = u <= 0.001 ? 0 : Math.max(0, 1 - fillP * 0.9);
+            const coloredParent = el.closest("[fill]");
+            const strokeColor =
+              (coloredParent && coloredParent.getAttribute("fill")) || "currentColor";
+            el.style.stroke = strokeColor;
+            el.style.strokeWidth = "22";
+            el.style.strokeLinecap = "round";
+            el.style.strokeLinejoin = "round";
+            el.style.strokeDasharray = "1";
+            el.style.strokeDashoffset = (1 - drawP).toFixed(4);
+            el.style.strokeOpacity = strokeAlpha.toFixed(4);
+            el.style.fillOpacity = fillP.toFixed(4);
+          } else {
+            el.style.opacity = easeOut(u).toFixed(4);
+          }
+        }
+        return `<div class="tex-slot" style="font-size:${sizePx}px">${clone.outerHTML}</div>`;
+      }
+
+      function parsePt(s, size = 15) {
+        return { x: COLUMNS.indexOf(s[0]), y: size - Number(s.slice(1)) };
+      }
+
+      function renderBoardSVG({
+        size = 15,
+        width = 560,
+        black = [],
+        white = [],
+        sequence = [],
+        seqCount = 0,
+        highlightRays = null,
+        box3x3 = null,
+        winLine = null,
+        winLineProgress = 0,
+        dropProgress = 1,
+        accentMove = null,
+      }) {
+        const pad = 28;
+        const inner = width - pad * 2;
+        const step = inner / (size - 1);
+        const stars = size === 15 ? [3, 7, 11] : [3, 9, 15];
+        const parts = [];
+        parts.push(
+          `<svg width="${width}" height="${width}" viewBox="0 0 ${width} ${width}" xmlns="http://www.w3.org/2000/svg">`,
+        );
+
+        if (box3x3) {
+          const bx = pad + (box3x3.x - 1.5) * step;
+          const by = pad + (box3x3.y - 1.5) * step;
+          const bw = step * 3;
+          parts.push(
+            `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bw.toFixed(1)}" rx="6" fill="rgba(37,99,235,0.06)" stroke="#2563eb" stroke-width="1.25" stroke-dasharray="4 3" opacity="${box3x3.opacity ?? 1}" />`,
+          );
+        }
+
+        for (let i = 0; i < size; i++) {
+          const p = (pad + i * step).toFixed(2);
+          parts.push(
+            `<line x1="${pad}" y1="${p}" x2="${pad + inner}" y2="${p}" stroke="#d4d4d4" stroke-width="1" />`,
+          );
+          parts.push(
+            `<line x1="${p}" y1="${pad}" x2="${p}" y2="${pad + inner}" stroke="#d4d4d4" stroke-width="1" />`,
+          );
+        }
+
+        for (const sy of stars) {
+          for (const sx of stars) {
+            parts.push(
+              `<circle cx="${(pad + sx * step).toFixed(2)}" cy="${(pad + sy * step).toFixed(2)}" r="2.6" fill="#8a8a8a" />`,
+            );
+          }
+        }
+
+        for (let i = 0; i < size; i++) {
+          const x = (pad + i * step).toFixed(1);
+          const y = (pad + i * step + 3.5).toFixed(1);
+          parts.push(
+            `<text x="${x}" y="${width - 6}" text-anchor="middle" font-size="10" fill="#a3a3a3" font-family="Inter, Segoe UI, sans-serif">${COLUMNS[i]}</text>`,
+          );
+          parts.push(
+            `<text x="11" y="${y}" text-anchor="middle" font-size="10" fill="#a3a3a3" font-family="Inter, Segoe UI, sans-serif">${size - i}</text>`,
+          );
+        }
+
+        if (highlightRays) {
+          const { cx, cy, reach = 5, opacity = 1 } = highlightRays;
+          const dirs = [
+            [1, 0],
+            [0, 1],
+            [1, 1],
+            [1, -1],
+          ];
+          for (const [dx, dy] of dirs) {
+            const x1 = pad + Math.max(0, cx - dx * reach) * step;
+            const y1 = pad + Math.max(0, cy - dy * reach) * step;
+            const x2 = pad + Math.min(size - 1, cx + dx * reach) * step;
+            const y2 = pad + Math.min(size - 1, cy + dy * reach) * step;
+            parts.push(
+              `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" opacity="${(0.65 * opacity).toFixed(3)}" />`,
+            );
+            for (let k = -reach; k <= reach; k++) {
+              const px = cx + dx * k;
+              const py = cy + dy * k;
+              if (px < 0 || px >= size || py < 0 || py >= size || k === 0) continue;
+              parts.push(
+                `<circle cx="${(pad + px * step).toFixed(1)}" cy="${(pad + py * step).toFixed(1)}" r="4.2" fill="#2563eb" opacity="${(0.85 * opacity).toFixed(3)}" />`,
+              );
+            }
+          }
+        }
+
+        if (winLine && winLineProgress > 0) {
+          const a = parsePt(winLine[0], size);
+          const b = parsePt(winLine[1], size);
+          const ax = pad + a.x * step;
+          const ay = pad + a.y * step;
+          const bx = ax + (pad + b.x * step - ax) * winLineProgress;
+          const by = ay + (pad + b.y * step - ay) * winLineProgress;
+          parts.push(
+            `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#dc2626" stroke-width="3.2" stroke-linecap="round" opacity="0.88" />`,
+          );
+        }
+
+        const r = step * 0.41;
+        const drawStone = (pt, color, num = null, scale = 1, ringColor = null) => {
+          const cx = pad + pt.x * step;
+          const cy = pad + pt.y * step;
+          const rr = r * scale;
+          const fill = color === "black" ? "#1c1c1c" : "#ffffff";
+          const stroke = ringColor || (color === "black" ? "#1c1c1c" : "#b8b8b8");
+          const sw = ringColor ? 2.2 : 1.1;
+          parts.push(
+            `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rr.toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />`,
+          );
+          if (num !== null) {
+            const textFill = color === "black" ? "#ffffff" : "#1c1c1c";
+            parts.push(
+              `<text x="${cx.toFixed(1)}" y="${(cy + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="${textFill}" font-family="Inter, Segoe UI, sans-serif">${num}</text>`,
+            );
+          }
+        };
+
+        for (const s of black) drawStone(parsePt(s, size), "black");
+        for (const s of white) drawStone(parsePt(s, size), "white");
+
+        if (accentMove && dropProgress > 0.01) {
+          drawStone(
+            parsePt(accentMove.pt, size),
+            accentMove.color,
+            accentMove.label ?? null,
+            0.55 + 0.45 * dropProgress,
+            accentMove.ring || null,
+          );
+        }
+
+        for (let i = 0; i < Math.min(seqCount, sequence.length); i++) {
+          const item = sequence[i];
+          drawStone(parsePt(item.pt, size), item.color, item.num ?? i + 1, 1, item.ring || null);
+        }
+
+        parts.push(`</svg>`);
+        return parts.join("");
+      }
+
+      let CURRENT = null;
+      const stage = document.getElementById("stage");
+
+      window.configureScene = (cfg) => {
+        CURRENT = cfg;
+        window.renderFrame(0, cfg.duration_sec || 10);
+      };
+
+      window.renderFrame = (t, dur) => {
+        if (!CURRENT) return;
+        const mode = CURRENT.mode;
+        const ui = CURRENT.ui || {};
+        const title = CURRENT.title || "";
+
+        if (mode === "hook_xray") {
+          const rows = ui.rows || [];
+          const boardHtml = renderBoardSVG({
+            size: 15,
+            width: 560,
+            black: ["H8", "G7", "J8", "F6", "K9"],
+            white: ["J9", "H7", "G8", "J7"],
+            accentMove: { pt: "H9", color: "white", label: "10", ring: "#2563eb" },
+            dropProgress: prog(t, 0.2, 0.5),
+          });
+          const rowsHtml = rows
+            .map((row, i) => {
+              const p = prog(t, 0.35 + i * 0.55, 0.9);
+              return `
+                <div style="padding: 26px 4px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; opacity: ${Math.min(1, p * 1.4)};">
+                  <span class="mono muted" style="font-size: 17px;">${row.key}</span>
+                  ${texWrite(row.tex, p, { display: false, sizePx: 20 })}
+                </div>
+              `;
+            })
+            .join("");
+
+          stage.innerHTML = `
+            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.4)}">${title}</h1>
+            <div style="display: grid; grid-template-columns: 580px 1fr; gap: 84px; align-items: center; height: 740px;">
+              <div style="display: grid; place-items: center; opacity: ${prog(t, 0.1, 0.5)};">
+                ${boardHtml}
+              </div>
+              <div style="display: flex; flex-direction: column; border-top: 1px solid var(--line);">
+                ${rowsHtml}
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        if (mode === "architecture") {
+          const targets = ui.targets || [];
+          const coreP = prog(t, 0.15, 0.7);
+          const safetyP = prog(t, Math.max(2.5, dur * 0.48), 1.8);
+          const positions = [
+            { x: 1180, y: 90 },
+            { x: 1180, y: 245 },
+            { x: 1180, y: 400 },
+            { x: 1180, y: 555 },
+          ];
+          const cyCore = 360;
+          const startX = 690;
+          const pulse = (t * 0.6) % 1;
+
+          const linesSvg = positions
+            .map((pos, i) => {
+              const lp = prog(t, 0.75 + i * 0.35, 0.7);
+              const endX = pos.x;
+              const endY = pos.y + 38;
+              const midX = (startX + endX) / 2;
+              const pathD = `M ${startX} ${cyCore} C ${midX} ${cyCore}, ${midX} ${endY}, ${endX} ${endY}`;
+              const u = (pulse + i * 0.25) % 1;
+              const mu = 1 - u;
+              const bx =
+                mu * mu * mu * startX +
+                3 * mu * mu * u * midX +
+                3 * mu * u * u * midX +
+                u * u * u * endX;
+              const by =
+                mu * mu * mu * cyCore +
+                3 * mu * mu * u * cyCore +
+                3 * mu * u * u * endY +
+                u * u * u * endY;
+              return `
+                <path d="${pathD}" fill="none" stroke="#cfcfcf" stroke-width="1.5" stroke-dasharray="1000" stroke-dashoffset="${(1 - lp) * 1000}" />
+                ${lp > 0.85 ? `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="4.5" fill="#2563eb" opacity="0.9" />` : ""}
+              `;
+            })
+            .join("");
+
+          const targetNodes = targets
+            .map((label, i) => {
+              const p = prog(t, 1.0 + i * 0.35, 0.6);
+              return `
+                <div class="hairline-box" style="position: absolute; left: 1180px; top: ${positions[i].y}px; width: 520px; height: 76px; padding: 0 28px; display: flex; align-items: center; opacity: ${p}; transform: translateX(${(1 - p) * 18}px);">
+                  <span class="mono" style="font-size: 18px; font-weight: 500;">${label}</span>
+                </div>
+              `;
+            })
+            .join("");
+
+          stage.innerHTML = `
+            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.4)}">${title}</h1>
+            <div style="position: relative; width: 1728px; height: 820px;">
+              <svg width="1728" height="820" style="position: absolute; inset: 0; pointer-events: none;">
+                ${linesSvg}
+                <line x1="250" y1="305" x2="250" y2="395" stroke="#1c1c1c" stroke-width="1.5" opacity="${coreP}" />
+                <polygon points="245,312 250,300 255,312" fill="#1c1c1c" opacity="${coreP}" />
+              </svg>
+              <div class="hairline-box" style="position: absolute; left: 90px; top: 215px; width: 600px; height: 90px; display: grid; place-items: center; border-color: #1c1c1c; opacity: ${coreP};">
+                <span class="mono" style="font-size: 22px; font-weight: 600;">${ui.core_game || "gomoku_game"}</span>
+              </div>
+              <div class="hairline-box" style="position: absolute; left: 90px; top: 395px; width: 600px; height: 90px; display: grid; place-items: center; border-color: #1c1c1c; opacity: ${coreP};">
+                <span class="mono" style="font-size: 22px; font-weight: 600;">${ui.core_engine || "gomoku_engine"}</span>
+              </div>
+              ${targetNodes}
+              <div style="position: absolute; left: 90px; top: 725px; width: 1610px; border-top: 1px solid var(--line); padding-top: 28px; display: flex; justify-content: center;">
+                ${texWrite(ui.invariant_tex, safetyP, { display: true, sizePx: 23 })}
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        if (mode === "nnue_line11") {
+          const dropT = prog(t, 1.2, 0.45);
+          const rayT = prog(t, 2.0, 0.9);
+          const boxT = prog(t, 4.5, 0.8);
+          const eqs = ui.equations || [];
+          const eqTimings = [
+            { start: 1.0, dur: 2.0 },
+            { start: Math.max(6.5, dur * 0.25), dur: 2.2 },
+            { start: Math.max(13.5, dur * 0.52), dur: 2.4 },
+          ];
+
+          const boardHtml = renderBoardSVG({
+            size: 15,
+            width: 620,
+            black: ["G7", "J8", "H9", "F7"],
+            white: ["H7", "G8", "J9", "G9"],
+            accentMove: {
+              pt: "H8",
+              color: "black",
+              label: "9",
+              ring: rayT > 0.1 ? "#2563eb" : null,
+            },
+            dropProgress: dropT,
+            highlightRays: rayT > 0.01 ? { cx: 7, cy: 7, reach: 5, opacity: rayT } : null,
+            box3x3: boxT > 0.01 ? { x: 7, y: 7, opacity: boxT } : null,
+          });
+
+          const eqHtml = eqs
+            .map((latex, i) => {
+              const tm = eqTimings[i] || { start: 1.0 + i * 5.0, dur: 2.0 };
+              const p = prog(t, tm.start, tm.dur);
+              const border = i < eqs.length - 1 ? "border-bottom: 1px solid var(--line);" : "";
+              return `
+                <div style="padding: 42px 8px; ${border} display: flex; justify-content: center; align-items: center;">
+                  ${texWrite(latex, p, { display: true, sizePx: 23 })}
+                </div>
+              `;
+            })
+            .join("");
+
+          stage.innerHTML = `
+            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.4)}">${title}</h1>
+            <div style="display: grid; grid-template-columns: 640px 1fr; gap: 68px; align-items: center; height: 760px;">
+              <div style="display: grid; place-items: center;">
+                ${boardHtml}
+              </div>
+              <div style="display: flex; flex-direction: column;">
+                ${eqHtml}
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        if (mode === "tactical_vcf") {
+          const blackBase = [
+            "J12",
+            "L12",
+            "H10",
+            "L10",
+            "F9",
+            "L9",
+            "G8",
+            "H8",
+            "K8",
+            "L8",
+            "J7",
+            "L6",
+          ];
+          const whiteBase = [
+            "F11",
+            "J11",
+            "L11",
+            "J10",
+            "G9",
+            "H9",
+            "J9",
+            "K9",
+            "J8",
+            "K7",
+            "L7",
+            "K6",
+          ];
+          const vcfStart = Math.max(4.5, dur * 0.32);
+          const vcfSeq = [
+            { pt: "G10", color: "black", num: 25, ring: "#dc2626" },
+            { pt: "E8", color: "white", num: 26 },
+            { pt: "K13", color: "black", num: 27, ring: "#dc2626" },
+            { pt: "H11", color: "white", num: 28 },
+            { pt: "M10", color: "black", num: 29, ring: "#dc2626" },
+            { pt: "N11", color: "white", num: 30 },
+            { pt: "H6", color: "black", num: 31, ring: "#dc2626" },
+          ];
+          const stepsShown =
+            t < 1.4
+              ? 0
+              : t < vcfStart
+                ? 1
+                : Math.min(vcfSeq.length, 1 + Math.floor((t - vcfStart) / 0.85));
+          const winT = prog(t, vcfStart + 5.3, 0.65);
+
+          const leftBoard = renderBoardSVG({
+            size: 15,
+            width: 500,
+            black: blackBase,
+            white: whiteBase,
+            sequence: t >= 1.4 ? [{ pt: "G10", color: "black", num: 25 }] : [],
+            seqCount: t >= 1.4 ? 1 : 0,
+          });
+          const rightBoard = renderBoardSVG({
+            size: 15,
+            width: 500,
+            black: blackBase,
+            white: whiteBase,
+            sequence: vcfSeq,
+            seqCount: stepsShown,
+            winLine: stepsShown >= vcfSeq.length ? ["G10", "K13"] : null,
+            winLineProgress: winT,
+          });
+
+          const leftP = prog(t, 1.6, 1.6);
+          const rightP = prog(t, vcfStart + 0.5, 1.8);
+          const lmrP = prog(t, Math.max(9.0, dur * 0.68), 2.0);
+
+          stage.innerHTML = `
+            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.4)}">${title}</h1>
+            <div style="display: grid; grid-template-columns: 1fr 1px 1fr; gap: 40px; align-items: start; margin-top: 8px;">
+              <div style="display: flex; flex-direction: column; align-items: center; gap: 22px;">
+                ${texWrite(ui.left_tex, leftP, { display: false, sizePx: 20 })}
+                ${leftBoard}
+              </div>
+              <div style="width: 1px; height: 570px; background: var(--line); align-self: center;"></div>
+              <div style="display: flex; flex-direction: column; align-items: center; gap: 22px;">
+                ${texWrite(ui.right_tex, rightP, { display: false, sizePx: 20 })}
+                ${rightBoard}
+              </div>
+            </div>
+            <div style="margin-top: 34px; border-top: 1px solid var(--line); padding-top: 26px; display: flex; justify-content: center;">
+              ${texWrite(ui.lmr_tex, lmrP, { display: true, sizePx: 23 })}
+            </div>
+          `;
+          return;
+        }
+
+        if (mode === "verification_sprt") {
+          const exactP = prog(t, 0.5, 2.0);
+          const arenaP = prog(t, Math.max(2.6, dur * 0.22), 2.2);
+          const sprtEqP = prog(t, Math.max(4.5, dur * 0.36), 2.2);
+          const curveP = prog(t, Math.max(5.5, dur * 0.45), 2.6);
+          const h1P = prog(t, Math.max(6.2, dur * 0.52), 1.8);
+
+          const pts = [];
+          const totalPts = 36;
+          for (let i = 0; i <= totalPts; i++) {
+            const xNorm = i / totalPts;
+            // Curve starts low on the left (clear of sprt_tex) and crosses H1 on the right.
+            const yVal =
+              xNorm < 0.35
+                ? xNorm * 0.9 + Math.sin(i * 1.4) * 0.18
+                : 0.315 + (xNorm - 0.35) * 4.2 + Math.sin(i * 1.1) * 0.18;
+            const px = 40 + xNorm * 1640;
+            const py = 370 - Math.min(3.12, Math.max(-0.3, yVal)) * 75.4;
+            pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+          }
+          const shownCount = Math.max(2, Math.round(curveP * pts.length));
+          const polyPts = pts.slice(0, shownCount).join(" ");
+          const lastPt = pts[shownCount - 1].split(",");
+
+          stage.innerHTML = `
+            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.4)}">${title}</h1>
+            <div style="display: grid; grid-template-columns: 1fr 1px 1fr; gap: 40px; align-items: center; padding: 18px 0 42px; border-bottom: 1px solid var(--line);">
+              <div style="display: flex; justify-content: center;">
+                ${texWrite(ui.exact_tex, exactP, { display: true, sizePx: 23 })}
+              </div>
+              <div style="width: 1px; height: 64px; background: var(--line);"></div>
+              <div style="display: flex; justify-content: center;">
+                ${texWrite(ui.arena_tex, arenaP, { display: true, sizePx: 23 })}
+              </div>
+            </div>
+            <div style="position: relative; width: 1728px; height: 440px; margin-top: 34px;">
+              <div style="position: absolute; left: 40px; top: 4px; z-index: 2;">
+                ${texWrite(ui.sprt_tex, sprtEqP, { display: true, sizePx: 20 })}
+              </div>
+              <div style="position: absolute; left: 40px; top: 112px; z-index: 2;">
+                ${texWrite(ui.sprt_h1_tex, h1P, { display: false, sizePx: 18 })}
+              </div>
+              <svg width="1728" height="430" viewBox="0 0 1728 430" style="position: relative; z-index: 1;">
+                <line x1="40" y1="148" x2="1680" y2="148" stroke="#16a34a" stroke-width="1.4" stroke-dasharray="6 4" opacity="${Math.min(1, h1P * 1.4)}" />
+                <line x1="40" y1="370" x2="1680" y2="370" stroke="#cfcfcf" stroke-width="1" />
+                <text x="40" y="396" text-anchor="start" font-size="13" fill="#8a8a8a" font-family="Cascadia Mono, Consolas, monospace">0</text>
+                <text x="1680" y="396" text-anchor="end" font-size="13" fill="#8a8a8a" font-family="Cascadia Mono, Consolas, monospace">n = 156</text>
+                ${
+                  curveP > 0.01
+                    ? `<polyline points="${polyPts}" fill="none" stroke="#1c1c1c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" /><circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="5" fill="#16a34a" />`
+                    : ""
+                }
+              </svg>
+            </div>
+          `;
+          return;
+        }
+
+        if (mode === "closing") {
+          const gridP = prog(t, 0.1, 0.6);
+          const stones = [0, 1, 2, 3, 4].map((i) => ({
+            p: prog(t, 0.4 + i * 0.22, 0.35),
+            cx: 40 + i * 45,
+            cy: 220 - i * 45,
+          }));
+          const lineP = prog(t, 1.5, 0.55);
+          const textP = prog(t, 0.9, 0.8);
+
+          const miniSvg = `
+            <svg width="260" height="260" viewBox="0 0 260 260" style="opacity: ${gridP};">
+              ${[0, 1, 2, 3, 4]
+                .map((i) => {
+                  const p = 40 + i * 45;
+                  return `<line x1="40" y1="${p}" x2="220" y2="${p}" stroke="#d4d4d4" stroke-width="1"/><line x1="${p}" y1="40" x2="${p}" y2="220" stroke="#d4d4d4" stroke-width="1"/>`;
+                })
+                .join("")}
+              <line x1="40" y1="220" x2="${(40 + 180 * lineP).toFixed(1)}" y2="${(220 - 180 * lineP).toFixed(1)}" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round" opacity="${lineP}" />
+              ${stones
+                .map(
+                  (s) =>
+                    `<circle cx="${s.cx}" cy="${s.cy}" r="${(16 * s.p).toFixed(1)}" fill="#1c1c1c" opacity="${s.p}" />`,
+                )
+                .join("")}
+            </svg>
+          `;
+
+          stage.innerHTML = `
+            <div style="width: 100%; height: 840px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;">
+              ${miniSvg}
+              <div style="font-size: 52px; font-weight: 700; letter-spacing: -0.03em; opacity: ${textP}; transform: translateY(${(1 - textP) * 12}px);">${ui.closing_title || "Gomoku"}</div>
+              <div class="mono" style="font-size: 18px; color: var(--blue); opacity: ${prog(t, 1.3, 0.7)};">${ui.closing_repo || ""}</div>
+            </div>
+          `;
+        }
+      };
+    </script>
+  </body>
+</html>

@@ -18,6 +18,8 @@ artifacts/
 apps/web/public/models/
 playwright-report/
 test-results/
+video/.cache/
+video/out/
 CMakeUserPresets.json
 *.nnue
 *.gnn
@@ -25,4 +27,10 @@ CMakeUserPresets.json
 *.pth
 *.onnx
 *.safetensors
+*.mp4
+*.webm
+*.wav
+*.mp3
+*.srt
+*.ass
 !tests/fixtures/**
