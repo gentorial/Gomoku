@@ -35,11 +35,11 @@ def _ensure_mathjax() -> Path:
             tmp = MATHJAX_JS.with_suffix(".tmp")
             tmp.write_bytes(data)
             tmp.replace(MATHJAX_JS)
-            print(f"[render] Cached MathJax tex-svg.js ({len(data)} bytes)")
+            print(f"[render] Cached MathJax tex-svg-full.js ({len(data)} bytes)")
             return MATHJAX_JS
         except Exception as exc:
             last_err = exc
-    raise RuntimeError("Failed to download MathJax tex-svg.js") from last_err
+    raise RuntimeError("Failed to download MathJax tex-svg-full.js") from last_err
 
 
 def _probe_duration(path: Path) -> float:
@@ -111,9 +111,11 @@ def _fit_live_clip(
             "-c:v",
             "libx264",
             "-crf",
-            "17",
+            "10",
             "-preset",
-            "fast",
+            "ultrafast",
+            "-tune",
+            "stillimage",
             "-an",
             str(dst_mp4),
         ],
@@ -132,9 +134,15 @@ def _render_stage_task(task: dict[str, Any]) -> None:
     out_mp4 = Path(task["out_mp4"])
     frames = int(task["frames"])
     fps = int(task["fps"])
+    logical_w = int(task["logical_w"])
+    logical_h = int(task["logical_h"])
+    dsf = float(task["dsf"])
     dur = frames / fps
 
-    print(f"[render] Stage {task['label']} ({frames} frames, {dur:.2f}s)...")
+    print(
+        f"[render] Stage {task['label']} ({frames} frames, {dur:.2f}s, "
+        f"{int(logical_w * dsf)}x{int(logical_h * dsf)})..."
+    )
     ff_cmd = [
         "ffmpeg",
         "-y",
@@ -142,8 +150,8 @@ def _render_stage_task(task: dict[str, Any]) -> None:
         "error",
         "-f",
         "image2pipe",
-        "-vcodec",
-        "mjpeg",
+        "-c:v",
+        "png",
         "-framerate",
         str(fps),
         "-i",
@@ -151,9 +159,11 @@ def _render_stage_task(task: dict[str, Any]) -> None:
         "-c:v",
         "libx264",
         "-crf",
-        "17",
+        "10",
         "-preset",
-        "fast",
+        "ultrafast",
+        "-tune",
+        "stillimage",
         "-pix_fmt",
         "yuv420p",
         str(out_mp4),
@@ -165,7 +175,11 @@ def _render_stage_task(task: dict[str, Any]) -> None:
         with sync_playwright() as pw:
             browser = _launch_browser(pw)
             try:
-                page = browser.new_page(viewport={"width": 1920, "height": 1080})
+                ctx = browser.new_context(
+                    viewport={"width": logical_w, "height": logical_h},
+                    device_scale_factor=dsf,
+                )
+                page = ctx.new_page()
                 page.goto(STAGE_HTML.as_uri(), wait_until="load")
                 if not page.evaluate("() => Boolean(window.MathJax && window.MathJax.tex2svg)"):
                     page.add_script_tag(path=str(MATHJAX_JS))
@@ -181,14 +195,18 @@ def _render_stage_task(task: dict[str, Any]) -> None:
                 )
                 if page.locator('[data-mml-node="merror"]').count() > 0:
                     raise RuntimeError(f"MathJax parse error detected in {task['label']}")
+
+                last_png: bytes | None = None
                 for f in range(frames):
                     local_sec = f / fps
-                    page.evaluate(
+                    changed = page.evaluate(
                         "([t, d]) => window.renderFrame(t, d)",
                         [local_sec, dur],
                     )
-                    jpg_bytes = page.screenshot(type="jpeg", quality=96)
-                    ff.stdin.write(jpg_bytes)
+                    if changed or last_png is None:
+                        last_png = page.screenshot(type="png")
+                    ff.stdin.write(last_png)
+                ctx.close()
             finally:
                 browser.close()
     finally:
@@ -202,7 +220,11 @@ def render_all() -> dict[str, Any]:
     SCENES_DIR.mkdir(parents=True, exist_ok=True)
     timeline = json.loads((CACHE_DIR / "timeline.json").read_text(encoding="utf-8"))
     clip_events = json.loads((CACHE_DIR / "clips" / "stone_events.json").read_text(encoding="utf-8"))
-    fps = int(timeline["meta"]["fps"])
+    meta = timeline["meta"]
+    fps = int(meta["fps"])
+    logical_w = int(meta.get("logical_width", 1920))
+    logical_h = int(meta.get("logical_height", 1080))
+    dsf = float(meta.get("device_scale_factor", 2))
 
     ordered_chunks: list[dict[str, Any]] = []
     stage_tasks: list[dict[str, Any]] = []
@@ -254,6 +276,9 @@ def render_all() -> dict[str, Any]:
                     "ui": scene["ui"],
                     "frames": int(part_stage["frames"]),
                     "fps": fps,
+                    "logical_w": logical_w,
+                    "logical_h": logical_h,
+                    "dsf": dsf,
                     "out_mp4": str(out_stage),
                 }
             )
@@ -272,6 +297,9 @@ def render_all() -> dict[str, Any]:
                     "ui": scene["ui"],
                     "frames": int(scene["frames"]),
                     "fps": fps,
+                    "logical_w": logical_w,
+                    "logical_h": logical_h,
+                    "dsf": dsf,
                     "out_mp4": str(out_mp4),
                 }
             )
@@ -280,7 +308,7 @@ def render_all() -> dict[str, Any]:
             s_start = float(scene["start_sec"])
             s_dur = float(scene["duration_sec"])
             if scene["stage_mode"] == "nnue_line11":
-                all_stone_times.append(round(s_start + 1.4, 3))
+                all_stone_times.append(round(s_start + 1.2, 3))
             elif scene["stage_mode"] == "tactical_vcf":
                 vcf_start = max(4.5, s_dur * 0.32)
                 all_stone_times.append(round(s_start + 1.4, 3))
@@ -300,6 +328,9 @@ def render_all() -> dict[str, Any]:
                     "ui": scene["ui"],
                     "frames": int(p_verify["frames"]),
                     "fps": fps,
+                    "logical_w": logical_w,
+                    "logical_h": logical_h,
+                    "dsf": dsf,
                     "out_mp4": str(out_verify),
                 }
             )
@@ -311,6 +342,9 @@ def render_all() -> dict[str, Any]:
                     "ui": scene["ui"],
                     "frames": int(p_close["frames"]),
                     "fps": fps,
+                    "logical_w": logical_w,
+                    "logical_h": logical_h,
+                    "dsf": dsf,
                     "out_mp4": str(out_close),
                 }
             )
@@ -326,7 +360,7 @@ def render_all() -> dict[str, Any]:
             )
 
     _ensure_mathjax()
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(_render_stage_task, t) for t in stage_tasks]
         for fut in as_completed(futures):
             fut.result()

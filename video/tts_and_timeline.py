@@ -338,18 +338,29 @@ def _format_ass_ts(sec: float) -> str:
     return f"{h:d}:{m:02d}:{s:02d}.{cs:02d}"
 
 
-def _build_subtitles(cues: list[dict[str, Any]], font_name: str, font_size: int) -> tuple[str, str]:
+def _build_subtitles(
+    cues: list[dict[str, Any]],
+    font_name: str,
+    font_size: int,
+    width: int = 3840,
+    height: int = 2160,
+) -> tuple[str, str]:
+    scale = width / 1920.0
+    outline = round(10 * scale)
+    margin_lr = round(80 * scale)
+    margin_v = round(28 * scale)
+    spacing = round(0.4 * scale, 2)
     srt_lines: list[str] = []
     ass_header = f"""[Script Info]
 ScriptType: v4.00+
-PlayResX: 1920
-PlayResY: 1080
+PlayResX: {width}
+PlayResY: {height}
 WrapStyle: 1
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,{font_name},{font_size},&H001C1C1C,&H001C1C1C,&H14F4F4F4,&H14F4F4F4,0,0,0,0,100,100,0.4,0,3,10,0,2,80,80,28,1
+Style: Default,{font_name},{font_size},&H001C1C1C,&H001C1C1C,&H14F4F4F4,&H14F4F4F4,0,0,0,0,100,100,{spacing},0,3,{outline},0,2,{margin_lr},{margin_lr},{margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -514,7 +525,9 @@ def build_timeline() -> dict[str, Any]:
     srt_text, ass_text = _build_subtitles(
         timeline["cues"],
         str(meta.get("subtitle_font", "Microsoft YaHei UI")),
-        int(meta.get("subtitle_size", 26)),
+        int(meta.get("subtitle_size", 52)),
+        int(meta.get("width", 3840)),
+        int(meta.get("height", 2160)),
     )
     (CACHE_DIR / "subtitles.srt").write_text(srt_text, encoding="utf-8")
     (CACHE_DIR / "subtitles.ass").write_text(ass_text, encoding="utf-8")
