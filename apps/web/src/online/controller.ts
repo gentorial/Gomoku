@@ -67,6 +67,7 @@ export class OnlineController {
   private retry: ReturnType<typeof setTimeout> | null = null;
   private delay = 1000;
   private disposed = false;
+  private entering = false;
 
   constructor(
     private readonly url: string,
@@ -130,13 +131,21 @@ export class OnlineController {
         this.storage.set(TOKEN, message.token);
         this.welcomed = true;
         this.delay = 1000;
+        this.entering = this.pending.some(
+          (item) => item.type === "create" || item.type === "join" || item.type === "match",
+        );
         this.update({ connection: "online" });
         for (const item of this.pending.splice(0)) this.socket?.send(JSON.stringify(item));
         return;
       case "lobby":
+        if (this.entering) {
+          this.entering = false;
+          return;
+        }
         this.storage.set(ACTIVE, null);
         return this.update({ phase: "lobby", room: null, queued: null });
       case "queued":
+        this.entering = false;
         this.storage.set(ACTIVE, "1");
         return this.update({
           phase: "queued",
@@ -145,6 +154,7 @@ export class OnlineController {
           error: null,
         });
       case "room":
+        this.entering = false;
         this.storage.set(ACTIVE, "1");
         return this.update({ phase: "room", room: message.room, queued: null, error: null });
       case "error":

@@ -63,6 +63,8 @@ test("requests wait for the welcome, and the token and room survive a reconnect"
   first.opened();
   assert.deepEqual(first.sent, [{ type: "hello", name: "甲" }]);
   first.receive({ type: "welcome", token: "t1" });
+  first.receive({ type: "lobby" });
+  assert.equal(online.getSnapshot().phase, "connecting");
   assert.deepEqual(first.sent.at(-1), { type: "create", rule: "freestyle", size: 15 });
   first.receive({ type: "room", room });
   assert.equal(online.getSnapshot().phase, "room");
