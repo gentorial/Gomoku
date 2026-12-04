@@ -587,7 +587,7 @@ def _record_online_clip(browser: Browser) -> tuple[Path, list[float]]:
 def capture_all(force: bool = False) -> dict[str, Any]:
     CLIPS_DIR.mkdir(parents=True, exist_ok=True)
     events_path = CLIPS_DIR / "stone_events.json"
-    required = [CLIPS_DIR / "raw_hook.mp4", CLIPS_DIR / "raw_modes.mp4", CLIPS_DIR / "raw_online.mp4"]
+    required = [CLIPS_DIR / "raw_hook.mp4", CLIPS_DIR / "raw_online.mp4"]
     if not force and events_path.exists() and all(p.exists() for p in required):
         print("[capture] Using cached Playwright clips.")
         return json.loads(events_path.read_text(encoding="utf-8"))
@@ -616,14 +616,12 @@ def capture_all(force: bool = False) -> dict[str, Any]:
             browser = _launch_browser(pw)
             try:
                 hook_path, hook_stones = _record_hook_clip(browser)
-                modes_path, modes_stones = _record_modes_clip(browser)
                 online_path, online_stones = _record_online_clip(browser)
             finally:
                 browser.close()
 
         meta = {
             "hook": {"path": str(hook_path), "stones": hook_stones},
-            "modes": {"path": str(modes_path), "stones": modes_stones},
             "online": {"path": str(online_path), "stones": online_stones},
         }
         events_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")

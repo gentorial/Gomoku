@@ -33,4 +33,12 @@ CMakeUserPresets.json
 *.mp3
 *.srt
 *.ass
+*.pdf
+*.aux
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+report/*.log
+report/*.out
+report/*.toc
 !tests/fixtures/**

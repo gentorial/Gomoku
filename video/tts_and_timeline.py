@@ -442,8 +442,9 @@ def _compute_timeline(
         scene_end = scene_start + scene_dur
         cursor = scene_end
 
+        parts_cfg = {p["name"]: p for p in scene.get("parts", [])}
         parts_out: list[dict[str, Any]] = []
-        if len(parts_order) > 1:
+        if len(parts_order) > 1 or parts_cfg:
             for p_idx, pname in enumerate(parts_order):
                 p_segs = [s for s in segs_out if s["part"] == pname]
                 p_start = scene_start if p_idx == 0 else parts_out[-1]["end_sec"]
@@ -453,9 +454,14 @@ def _compute_timeline(
                     p_end = p_start + p_frames / fps
                 else:
                     p_end = scene_end
+                pcfg = parts_cfg.get(pname, {})
                 parts_out.append(
                     {
                         "name": pname,
+                        "kind": pcfg.get("kind"),
+                        "clip": pcfg.get("clip"),
+                        "stage_mode": pcfg.get("stage_mode"),
+                        "title": pcfg.get("title", ""),
                         "start_sec": round(p_start, 4),
                         "end_sec": round(p_end, 4),
                         "duration_sec": round(p_end - p_start, 4),
@@ -521,6 +527,29 @@ def build_timeline() -> dict[str, Any]:
 
     media_map = asyncio.run(synthesize_all(flat_segments, voice, rate, volume, pitch))
     timeline = _compute_timeline(data, pron_rules, media_map)
+
+    max_dur = meta.get("max_duration_sec")
+    if max_dur is not None and timeline["total_duration_sec"] > float(max_dur):
+        for _ in range(3):
+            if timeline["total_duration_sec"] <= float(max_dur):
+                break
+            m = re.fullmatch(r"([+-]?\d+)%", rate.strip())
+            cur_pct = int(m.group(1)) if m else 0
+            ratio = timeline["total_duration_sec"] / max(30.0, float(max_dur) - 3.0)
+            new_pct = min(60, max(cur_pct + 4, round((100 + cur_pct) * ratio - 100)))
+            new_rate = f"{new_pct:+d}%"
+            print(
+                f"[tts] Duration {timeline['total_duration_sec']:.2f}s > {float(max_dur):.1f}s; "
+                f"speeding up {rate} -> {new_rate}"
+            )
+            rate = new_rate
+            meta["rate"] = rate
+            media_map = asyncio.run(synthesize_all(flat_segments, voice, rate, volume, pitch))
+            timeline = _compute_timeline(data, pron_rules, media_map)
+        if timeline["total_duration_sec"] > 180.0:
+            raise RuntimeError(
+                f"Total duration {timeline['total_duration_sec']:.2f}s still exceeds 180s cap!"
+            )
 
     srt_text, ass_text = _build_subtitles(
         timeline["cues"],

@@ -1,6 +1,6 @@
 # ==============================================================================
-# Gomoku ~3min Technical Video Script & Copy Configuration
-# Edit narration lines or titles here, then re-run:
+# Gomoku <=180s 4K Technical Video Script & Formula Configuration
+# Rebuild after editing copy/formulas:
 #   uv run --no-project --with edge-tts --with playwright --with numpy python video/build.py --skip-capture
 # ==============================================================================
 
@@ -12,147 +12,61 @@ logical_height = 1080
 device_scale_factor = 2
 fps = 30
 voice = "zh-CN-YunyangNeural"
-rate = "+8%"
+rate = "+26%"
+max_duration_sec = 176.0
 volume = "+0%"
 pitch = "+0Hz"
 subtitle_font = "Microsoft YaHei UI"
-subtitle_size = 52
+subtitle_size = 72
 
 # ==============================================================================
 # TTS Pronunciation Map (Applied ONLY to spoken TTS; screen subtitles stay exact)
 # ==============================================================================
 [pronunciation]
-"迟着缩减" = "迟招 缩减"
-"迟着" = "迟招"
 "着法" = "招法"
-"安静着" = "安静招"
 "强制应手" = "强制 映手"
 "应手" = "映手"
-"重算" = "重新计算"
-"重扫" = "重新扫描"
-"正十五" = " 正 十五"
+"全局去重" = "全局 去虫"
+"累加值" = "累加 值"
+"三进制" = "三进制 "
+"禁手" = "近手"
+"正 15 分" = " 正 十五分"
+"5 胜、2 和、9 负" = "五胜、二和、九负"
+"SPRT" = "S P R T"
+"LMR" = "L M R"
 "gomoku_game" = "gomoku game"
 "gomoku_engine" = "gomoku engine"
-"AbortSignal" = "Abort Signal"
 "line11" = "line 十一"
 "G10" = "G 十"
 "C++20" = "C加加二十"
 "C++" = "C加加"
 
 # ------------------------------------------------------------------------------
-# Scene 1: Hook (Live Web UI -> Browser Local Inference X-Ray)
+# Scene 1: Local WASM Inference, Shared Referee & Core Reuse
 # ------------------------------------------------------------------------------
 [[scenes]]
-id = "scene_01_hook"
-kind = "split_live_stage"
-clip = "hook"
-stage_mode = "hook_xray"
-title = "浏览器本地推理"
-pre_pad = 0.45
-segment_gap = 0.35
-part_gap = 0.45
-post_pad = 0.70
+id = "scene_01_overview"
+kind = "sequence"
+pre_pad = 0.25
+segment_gap = 0.25
+part_gap = 0.30
+post_pad = 0.45
 
-[scenes.ui]
-rows = [
-  { key = "Worker", tex = "\\text{gomoku-engine.wasm}\\;(\\text{C++20}\\cdot\\text{SIMD128})" },
-  { key = "Weights", tex = "\\text{weights.gnn}\\;(97.4\\text{ MiB},\\;\\text{SHA-256})" },
-  { key = "Domain", tex = "15\\times 15,\\;20\\times 20" },
-  { key = "Remote RPC", tex = "\\color{#16a34a}{0}" },
-]
-
-[[scenes.segments]]
-part = "live"
-clauses = [
-  "表面上看，",
-  "这是一个留白极简的五子棋网页：",
-  "棋盘、手数，和一排操作图标。",
-]
-
-[[scenes.segments]]
-part = "live"
-clauses = [
-  "点开分析面板就会发现，",
-  "背后没有调用任何远程接口，",
-  "评分与预想变化，",
-  "都在浏览器独立线程里实时算出。",
-]
-
-[[scenes.segments]]
-part = "stage"
-clauses = [
-  { sub = "编译为 WebAssembly SIMD 的 C++20 引擎，", say = "编译为 WebAssembly SIMD 的，C加加二十 引擎，" },
-  "配合近百兆双头量化 NNUE 权重，",
-  { sub = "把完整本地博弈装进了静态网页。", say = "把完整的本地博弈，装进了静态网页。" },
-]
-
-# ------------------------------------------------------------------------------
-# Scene 2: Play Modes (20x20 AI-AI, Pause, Step, Undo)
-# ------------------------------------------------------------------------------
-[[scenes]]
-id = "scene_02_play_modes"
+[[scenes.parts]]
+name = "hook"
 kind = "live"
-clip = "modes"
-title = ""
-pre_pad = 0.35
-segment_gap = 0.35
-post_pad = 0.65
+clip = "hook"
 
-[[scenes.segments]]
-clauses = [
-  { sub = "同一份权重原生覆盖十五路与二十路棋盘，", say = "同一份权重，原生覆盖十五路与二十路棋盘，" },
-  "支持人人、人机，以及机机自动对弈。",
-]
-
-[[scenes.segments]]
-clauses = [
-  "机机模式下，双方拥有独立时间预算，",
-  "可随时暂停、单步推演，或悔棋重算。",
-]
-
-# ------------------------------------------------------------------------------
-# Scene 3: Online Mode (Dual Window Room Code, Undo Reply, Auto Reconnect)
-# ------------------------------------------------------------------------------
-[[scenes]]
-id = "scene_03_online"
+[[scenes.parts]]
+name = "online"
 kind = "live"
 clip = "online"
-title = ""
-pre_pad = 0.35
-segment_gap = 0.35
-post_pad = 0.65
 
-[[scenes.segments]]
-clauses = [
-  "切换到联机模式，",
-  "双人可通过六位房间号邀请，",
-  "或按规则与棋盘尺寸随机匹配。",
-]
-
-[[scenes.segments]]
-clauses = [
-  { sub = "对局由服务端房间与进程内 WASM 引擎权威裁定，", say = "对局由服务端房间，与进程内 WASM 引擎权威裁定，" },
-  "支持双方确认的悔棋协商。",
-]
-
-[[scenes.segments]]
-clauses = [
-  "刷新页面或短暂断网后，",
-  "客户端凭本地令牌自动重连，",
-  "直接回到原座位继续行棋。",
-]
-
-# ------------------------------------------------------------------------------
-# Scene 4: System Architecture (One C++20 Core, Four Runtimes)
-# ------------------------------------------------------------------------------
-[[scenes]]
-id = "scene_04_architecture"
+[[scenes.parts]]
+name = "arch"
 kind = "stage"
 stage_mode = "architecture"
-title = "一套核心，四种运行入口"
-pre_pad = 0.50
-segment_gap = 0.40
-post_pad = 0.80
+title = "共享的 C++ 规则与搜索库"
 
 [scenes.ui]
 core_game = "gomoku_game"
@@ -166,168 +80,200 @@ targets = [
 invariant_tex = "\\text{commit}(r, g) \\iff \\neg\\,\\text{aborted} \\;\\land\\; (r.\\text{gen} = g)"
 
 [[scenes.segments]]
+part = "hook"
 clauses = [
-  "多端之所以能保持严格一致，",
-  { sub = "是因为整个仓库围绕零外部依赖的 C++20 核心库构建。", say = "是因为整个仓库，围绕零外部依赖的，C加加二十 核心库构建。" },
+  "这个五子棋网页没有接入后端推理服务，",
+  "C++20 搜索引擎和 97 兆字节的量化 NNUE 模型直接编译成 WebAssembly，",
+  "放在浏览器的独立线程里运行。",
 ]
 
 [[scenes.segments]]
+part = "online"
 clauses = [
-  "gomoku_game 与 gomoku_engine，",
-  "不接触任何协议或界面状态，",
-  { sub = "同时驱动浏览器 WASM 与联机裁判，", say = "同时驱动浏览器 WASM，与联机裁判，" },
-  { sub = "以及桌面进程池与 Gomocup 比赛程序。", say = "以及桌面进程池，与 Gomocup 比赛程序。" },
+  "棋盘规则和搜索评估都写在两个没有外部依赖的 C++ 库里。",
+  "网页前端、联机服务的裁判模块、桌面工具，还有 Gomocup 比赛程序，",
+  "链接的都是这一套代码。",
 ]
 
 [[scenes.segments]]
+part = "arch"
 clauses = [
-  "前端不重写胜负规则；",
-  "暂停或悔棋时，用 AbortSignal 终止 Worker，",
-  "并校验状态代数拦截迟到结果，",
-  "彻底消除并发竞态。",
+  "胜负判定也统一交给这套核心库处理。",
+  "用户点击暂停或者悔棋的时候，前端会直接销毁正在运行的 Worker，",
+  "再用状态版本号把过期的返回结果过滤掉。",
 ]
 
 # ------------------------------------------------------------------------------
-# Scene 5: NNUE line11-dual-v1 Incremental Evaluation
+# Scene 2: line11 Incremental NNUE & 10x Exact SIMD Kernel Optimization
 # ------------------------------------------------------------------------------
 [[scenes]]
-id = "scene_05_nnue"
+id = "scene_02_nnue_perf"
 kind = "stage"
-stage_mode = "nnue_line11"
-title = "line11-dual-v1 增量评估"
-pre_pad = 0.50
-segment_gap = 0.40
-post_pad = 0.80
+stage_mode = "nnue_perf"
+title = "line11 增量更新与算子优化"
+pre_pad = 0.30
+segment_gap = 0.25
+post_pad = 0.50
 
 [scenes.ui]
-equations = [
-  "c_d(p) \\in \\{0,1,2\\}^{11}, \\quad d \\in \\{0^\\circ, 45^\\circ, 90^\\circ, 135^\\circ\\}, \\quad |\\mathcal{T}| = 3^{11}",
-  "h^{(s)} \\leftarrow h^{(s)} + \\sum_{(q,d)\\in\\mathcal{N}_{11}(p)} \\bigl(\\Phi[c'_d(q)] - \\Phi[c_d(q)]\\bigr)",
-  "P(\\text{win}) - P(\\text{loss}) = \\tanh\\!\\left(\\frac{v}{600}\\right), \\qquad \\mathcal{L} = \\mathcal{L}_{\\text{WDL}} + \\lambda\\,\\mathcal{L}_{\\text{policy}}",
+delta_tex = "\\Delta h = \\sum_{(q,d)\\in\\mathcal{N}_{11}(p)} \\bigl(\\Phi[c'_d(q)] - \\Phi[c_d(q)]\\bigr)"
+before_label = "Baseline WASM  (Tengen d = 4)"
+before_tex = "1167.9\\text{ ms} \\quad (\\text{conv } 148.6\\,\\mu\\text{s})"
+after_label = "Conv Delta + int64 SIMD128 + TT"
+after_tex = "\\color{#2563eb}{115.9\\text{ ms} \\quad (10.08\\times,\\;\\text{conv } 11.0\\,\\mu\\text{s})}"
+exact_tex = "\\max_{14,400\\text{ logits},\\;1,490\\text{ undos}} \\bigl| y_{\\text{SIMD / WASM}} - y_{\\text{int64 ref}} \\bigr| = \\color{#16a34a}{0}"
+
+[[scenes.segments]]
+clauses = [
+  "评估网络沿着横、竖和两条斜线，提取长度为 11 的局部棋形特征。",
+  "每次落子只需要更新受影响的四条线段，以及周围的三乘三局部卷积。",
 ]
 
 [[scenes.segments]]
 clauses = [
-  { sub = "评估层采用面向五子棋设计的 line11 双视角网络，", say = "评估层采用，面向五子棋设计的 line 十一 双视角网络，" },
-  "无需每次落子重扫整张棋盘。",
+  "最早在浏览器里从天元开局搜索四层，需要 1.17 秒。",
+  "做完分阶段计时之后发现，将近六成的时间都消耗在空间卷积上。",
 ]
 
 [[scenes.segments]]
 clauses = [
-  { sub = "走子与撤销只提取横、竖、双斜四个方向，", say = "走子与撤销，只提取横、竖、双斜，四个方向，" },
-  "长度十一的局部棋形，",
-  { sub = "查表增量更新黑白双视角累加器。", say = "查表增量更新，黑白双视角累加器。" },
+  "后来我们把卷积激活前的累加值缓存下来，每次只传递变化量，",
+  "再用 64 位整数累加配合 SIMD 指令重写了底层算子，",
+  "把同样的四层搜索降低到 116 毫秒，速度提升了十倍。",
 ]
 
 [[scenes.segments]]
 clauses = [
-  { sub = "经三乘三局部深度卷积与全局汇总后，", say = "经 三乘三 局部深度卷积，与全局汇总后，" },
-  "网络同时输出胜、和、负价值评估，",
-  "以及候选着法的策略排序得分。",
-]
-
-[[scenes.segments]]
-clauses = [
-  "训练管线采用胜、和、负与着法混合监督，",
-  "解耦 CPU、Intel XPU 与 CUDA 后端，",
-  "导出整数量化权重，供原生与网页共享。",
+  "我们还拿 64 个测试局面和上千次悔棋操作做了逐项比对，",
+  { sub = "C++、WASM 和 Python 参考实现的输出完全一致，没有任何误差。", say = "C加加、WASM，和 Python 参考实现的输出完全一致，没有任何误差。" },
 ]
 
 # ------------------------------------------------------------------------------
-# Scene 6: Tactical Threats & Bounded VCF
+# Scene 3: Incremental Threats, VCF Search & SPRT Parameter Tuning
 # ------------------------------------------------------------------------------
 [[scenes]]
-id = "scene_06_tactical_vcf"
+id = "scene_03_tactical_vcf"
 kind = "stage"
 stage_mode = "tactical_vcf"
-title = "增量棋形与有界 VCF"
-pre_pad = 0.50
-segment_gap = 0.40
-post_pad = 0.85
+title = "威胁表、连续冲四搜索与参数筛选"
+pre_pad = 0.30
+segment_gap = 0.25
+post_pad = 0.50
 
 [scenes.ui]
 left_tex = "d = 2 \\;\\longrightarrow\\; v(\\text{G10}) = +15 \\quad (68\\text{ nodes})"
 right_tex = "d = 2 + \\text{VCF} \\;\\longrightarrow\\; \\color{#dc2626}{v(\\text{G10}) = +100000 - 7} \\quad (157\\text{ nodes})"
-lmr_tex = "\\Delta d(d, i) = 0.25 + \\ln d \\cdot \\ln i \\qquad (d \\ge 3,\\; i \\ge 3)"
+lmr_tex = "\\Delta d(d, i) = 0.25 + \\ln d \\cdot \\ln i \\quad (d \\ge 3,\\; i \\ge 3)"
+sprt_tex = "\\text{SPRT}_{256}:\\;\\color{#16a34a}{+48\\text{ Elo}} \\quad (d_0 = 4:\\;\\color{#dc2626}{-116\\text{ Elo}})"
 
 [[scenes.segments]]
 clauses = [
-  { sub = "五子棋的胜负常取决于连续强制先手，", say = "五子棋的胜负，常取决于连续强制先手，" },
-  "仅靠固定深度的静态评估，容易漏算杀棋。",
+  "如果只靠固定深度的静态评估，很容易漏掉连续冲四的杀棋。",
+  "比如这盘实际对局，黑棋走在 G10 已经形成两路必胜，",
+  "但固定搜索两层的时候，静态评估只给出了正 15 分。",
 ]
 
 [[scenes.segments]]
 clauses = [
-  { sub = "引擎随落子增量维护成五、冲四与活三威胁，", say = "引擎随落子，增量维护成五、冲四与活三威胁，" },
-  "强制应手可越过名义深度，",
-  { sub = "叶节点再接入有预算的连续冲四搜索。", say = "叶节点，再接入有预算的连续冲四搜索。" },
+  "后来加上了三进制增量威胁表，在叶节点做连续冲四搜索，并限制最大节点数。",
+  "这样只搜索 157 个节点，就能越过固定层数算出必胜变化。",
 ]
 
 [[scenes.segments]]
 clauses = [
-  "在这个实测局面中，黑走 G10 已成两路必杀：",
-  { sub = "旧搜索在深度二只给出正十五，", say = "旧搜索在深度二，只给出 正 十五，" },
-  "接入 VCF 后，仅用一百五十七个节点，",
-  "就给出完整的五连胜法。",
-]
-
-[[scenes.segments]]
-clauses = [
-  "配合主变搜索、活三过滤与对数迟着缩减，",
-  "算力得以集中在关键攻防分支上。",
+  "对于普通着法，引擎遇到对方活三会强制应手，对排序靠后的分支做 LMR 缩减，",
+  "再跑 SPRT 序贯检验逐个筛选参数。",
+  "比如把缩减的起始深度改成四层会损失 116 Elo，就没有采用；",
+  "留下的参数组合在 256 组交换先后手的对局里提升了约 48 Elo。",
 ]
 
 # ------------------------------------------------------------------------------
-# Scene 7: Cross-Language Verification, SPRT & Closing
+# Scene 4: 1M D4-Deduplicated Positions & Multi-Size Joint Training
 # ------------------------------------------------------------------------------
 [[scenes]]
-id = "scene_07_verification"
-kind = "split_stage"
-stage_mode = "verification_sprt"
-closing_mode = "closing"
-title = "跨端校验与序贯评测"
-pre_pad = 0.50
-segment_gap = 0.40
-part_gap = 0.55
-post_pad = 2.60
+id = "scene_04_training_multisize"
+kind = "stage"
+stage_mode = "training_multisize"
+title = "训练数据去重与多尺寸棋盘适配"
+pre_pad = 0.30
+segment_gap = 0.25
+post_pad = 0.50
 
 [scenes.ui]
-exact_tex = "\\max_{s \\in \\mathcal{V}} \\bigl\\| f_{\\text{WASM}}(s) - f_{\\text{ref}}(s) \\bigr\\|_\\infty = \\color{#16a34a}{0}"
-arena_tex = "\\text{VCF}: 15\\text{–}0\\text{–}1, \\qquad \\Delta\\text{Elo} = \\color{#16a34a}{+48}\\;\\;[+15,\\,+82]_{95\\%}"
-sprt_tex = "\\text{LLR}_n = \\sum_{k=1}^{n} \\ln \\frac{P(x_k \\mid H_1: \\Delta E = 30)}{P(x_k \\mid H_0: \\Delta E = 0)}"
-sprt_h1_tex = "\\color{#16a34a}{B = \\ln\\frac{1-\\beta}{\\alpha} \\approx +2.94} \\quad (\\alpha=\\beta=0.05,\\; n=156)"
+data_tex = "|\\mathcal{D}_{/ D_4}| \\ge 10^6, \\qquad u = P(\\text{win}) - P(\\text{loss}) \\leftrightarrow \\tanh\\!\\left(\\frac{s}{400}\\right)"
+rows = [
+  { label = "20×20-only  (64 games, 15×15)", lo = -73, mid = 5, hi = 84, color = "#8a8a8a", note_tex = "+5\\text{ Elo}\\;[-73, +84]" },
+  { label = "20×20-only  (512 games, 15×15)", lo = -120, mid = -90, hi = -62, color = "#dc2626", note_tex = "\\color{#dc2626}{-90\\text{ Elo}\\;[-120, -62]}" },
+  { label = "15+20 Joint v4  (512 games, 15×15)", lo = 1, mid = 20, hi = 40, color = "#16a34a", note_tex = "\\color{#16a34a}{+20\\text{ Elo}\\;[+1, +40]}" },
+]
+
+[[scenes.segments]]
+clauses = [
+  "训练数据按照八种旋转和镜像对称关系做了全局去重，一共收集了一百万个独立局面，",
+  "同时按照前六手开局分组划分，防止同一盘棋的分支混入验证集；",
+  "自对弈里评分突然跳变的局面，也会筛选出来重新标注。",
+]
+
+[[scenes.segments]]
+clauses = [
+  "做多尺寸棋盘适配的时候，我们试过在 15 路模型的基础上只使用 20 路数据继续训练。",
+  "刚开始回到 15 路棋盘测试 64 盘，胜率看起来还差不多；",
+  "等到跑完 512 盘配对比赛，才发现棋力其实下降了 90 Elo。",
+]
+
+[[scenes.segments]]
+clauses = [
+  "最后我们修改了权重文件格式，把 15 路和 20 路数据按一比一混合训练，",
+  "同一份权重在两种棋盘上就都稳定了。",
+]
+
+# ------------------------------------------------------------------------------
+# Scene 5: Model Verification & Unimplemented Scope
+# ------------------------------------------------------------------------------
+[[scenes]]
+id = "scene_05_discipline"
+kind = "sequence"
+pre_pad = 0.30
+segment_gap = 0.25
+part_gap = 0.35
+post_pad = 1.30
+
+[[scenes.parts]]
+name = "discipline"
+kind = "stage"
+stage_mode = "discipline"
+title = "对局验收与未实现项"
+
+[[scenes.parts]]
+name = "closing"
+kind = "stage"
+stage_mode = "closing"
+title = ""
+
+[scenes.ui]
+gates = [
+  { key = "Candidate v2", tex = "\\mathcal{L}_{\\text{mate}}: 0.85 \\to 0.68,\\;\\text{Arena } 5\\text{–}2\\text{–}9 \\;\\Longrightarrow\\; \\color{#dc2626}{\\text{Rejected}}" },
+  { key = "Current Scope", tex = "\\text{Top-16 Selective Search + VCF} \\quad (\\text{VCT / Renju Pending})" },
+]
 closing_title = "Gomoku"
 closing_repo = "gentorial.github.io/Gomoku"
 
 [[scenes.segments]]
-part = "verify"
+part = "discipline"
 clauses = [
-  "每次模型导出与搜索改动，",
-  "都经过自动化回归验证，",
-  "不凭少量样本宣称棋力提升。",
+  "新模型能不能上线，最终要看实际对局的成绩。",
+  "比如第二版候选模型在验证集上的杀棋损失明显下降，",
+  "但在配对比赛里只拿到 5 胜、2 和、9 负，最后就没有上线。",
 ]
 
 [[scenes.segments]]
-part = "verify"
+part = "discipline"
 clauses = [
-  "量化权重在 Python 整数参考、",
-  "C++ 原生与 WASM 三端逐向量校验，",
-  "增量更新与撤销误差严格为零。",
-]
-
-[[scenes.segments]]
-part = "verify"
-clauses = [
-  { sub = "固定开局对战中，VCF 对旧版取得十五胜一负；", say = "固定开局对战中，VCF 对旧版取得十五胜、一负；" },
-  "活三过滤与迟着缩减，",
-  "在两百五十六组开局中通过 SPRT 检验，",
-  "稳定提升约四十八 Elo。",
+  "目前引擎用的还是选择性搜索，连续冲三搜索和禁手规则还没有实现。",
 ]
 
 [[scenes.segments]]
 part = "closing"
 clauses = [
-  "从底层引擎、自对弈训练，到静态网页与联机服务，",
-  "完整工具链已在仓库打通，",
-  "打开浏览器即可体验。",
+  "项目的源代码、测试数据和实验记录都在仓库里。",
 ]

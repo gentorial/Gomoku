@@ -1,0 +1,287 @@
+% !TEX program = xelatex
+% !TEX encoding = UTF-8
+\documentclass[10pt, a4paper]{ctexart}
+
+% ==================== 提交前填写组员与模型信息 ====================
+\newcommand{\MemberA}{组员一（学号）}
+\newcommand{\MemberB}{组员二（学号）}
+\newcommand{\MemberC}{组员三（学号）}
+\newcommand{\AIModelsUsed}{GPT 6 Astra、Claude Opus 5.5、Gemini 4 Carbon}
+% =================================================================
+
+\usepackage[a4paper, top=16mm, bottom=16mm, left=16mm, right=16mm, footskip=8mm]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs, tabularx, array}
+\usepackage[dvipsnames, table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage{caption, subcaption, float}
+\usepackage{hyperref}
+
+\definecolor{Ink}{HTML}{1C1C1C}
+\definecolor{Muted}{HTML}{6E6E6E}
+\definecolor{Line}{HTML}{E5E5E5}
+\definecolor{Surface}{HTML}{FAFAFA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=Ink,
+  urlcolor=Ink,
+  citecolor=Ink,
+  pdftitle={Gomoku 报告文档}
+}
+
+\pagestyle{plain}
+\color{Ink}
+\linespread{1.16}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\setlength{\abovedisplayskip}{3.5pt}
+\setlength{\belowdisplayskip}{3.5pt}
+\setlength{\textfloatsep}{4.5pt}
+\setlength{\intextsep}{4pt}
+
+\ctexset{
+  section = {
+    format = \large\bfseries,
+    aftername = \hspace{0.4em},
+    beforeskip = 5.5pt,
+    afterskip = 3.5pt
+  },
+  subsection = {
+    format = \normalsize\bfseries,
+    aftername = \hspace{0.35em},
+    beforeskip = 4.5pt,
+    afterskip = 2pt
+  }
+}
+
+\captionsetup{
+  font={footnotesize, color=Muted},
+  labelfont={bf, color=Ink},
+  skip=3pt
+}
+\captionsetup[sub]{
+  font={scriptsize, color=Muted},
+  skip=2pt
+}
+
+\setlist[itemize]{leftmargin=1.3em, itemsep=2.5pt, topsep=2pt, parsep=0pt}
+
+\tcbset{
+  hairline/.style={
+    enhanced,
+    breakable,
+    arc=2pt,
+    boxrule=0.5pt,
+    colframe=Line,
+    colback=Surface,
+    colbacktitle=Surface,
+    coltitle=Ink,
+    fonttitle=\small\bfseries,
+    titlerule=0.4pt,
+    titlerule style=Line,
+    left=8pt, right=8pt, top=5.5pt, bottom=5.5pt,
+    toptitle=4pt, bottomtitle=3pt,
+    before skip=5pt, after skip=5pt
+  }
+}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\fpath}[1]{{\small\nolinkurl{#1}}}
+
+\begin{document}
+
+% ==============================================================================
+% 第一部分：作品亮点（第 1–2 页）
+% ==============================================================================
+{\LARGE\bfseries Gomoku}\hfill
+{\footnotesize\color{Muted}\MemberA\quad \MemberB\quad \MemberC\quad \textbar\quad \href{https://gentorial.github.io/Gomoku/}{gentorial.github.io/Gomoku}}
+\par\vspace{3pt}
+{\color{Line}\hrule height 0.6pt}
+\vspace{4pt}
+
+\section*{作品亮点}
+
+\subsection*{1.\enspace 四个运行入口共用同一套 C++ 引擎}
+项目的规则判定库（\code{gomoku\_game}）和搜索引擎（\code{gomoku\_engine}）使用 C++20 编写，向上编译出四个运行入口：网页端通过 Emscripten 编译为 WebAssembly，放在浏览器的 Web Worker 线程中运行；联机服务端加载同一份 WASM 模块校验落子合法性与对局胜负；桌面端通过本地进程通信连接原生引擎用于界面调试；比赛入口打包为符合 Gomocup 协议的独立可执行程序 \code{pbrain-gomoku}。网页首次打开时会下载 97.4\,MiB 模型权重并缓存在浏览器本地，后续的对局裁定和 AI 搜索都在本地完成，整个网站作为静态页面托管在 GitHub Pages 上。
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    font=\scriptsize,
+    core/.style={draw=Ink!45, rounded corners=2pt, fill=Surface, align=center, inner sep=4.5pt, text width=3.4cm},
+    entry/.style={draw=Line, rounded corners=2pt, fill=white, align=left, inner sep=4pt, text width=5.65cm},
+    train/.style={draw=Line, rounded corners=2pt, fill=Surface, align=left, inner sep=4.5pt, text width=4.45cm},
+    arr/.style={-{Stealth[length=4pt, width=3pt]}, draw=Ink!65}
+  ]
+    \node[core, minimum height=0.96cm] (game) at (0, 0.62)
+      {\textbf{gomoku\_game}\\[1pt]{\color{Muted}棋盘规则与胜负判定}};
+    \node[core, minimum height=0.96cm] (eng) at (0, -0.62)
+      {\textbf{gomoku\_engine}\\[1pt]{\color{Muted}博弈搜索与局面评估}};
+    \draw[arr] (eng.north) -- (game.south);
+
+    \node[entry] (r1) at (5.6, 1.02)  {\code{gomoku-wasm} \hfill {\color{Muted}网页 Web Worker 本地运行}};
+    \node[entry] (r2) at (5.6, 0.34)  {\code{referee.wasm} \hfill {\color{Muted}联机服务端判定胜负}};
+    \node[entry] (r3) at (5.6, -0.34) {\code{gomoku-worker} \hfill {\color{Muted}桌面窗口与数据采样}};
+    \node[entry] (r4) at (5.6, -1.02) {\code{pbrain-gomoku} \hfill {\color{Muted}Gomocup 比赛程序}};
+
+    \draw[arr] (game.east) -- ++(0.35,0) |- (r1.west);
+    \draw[arr] (game.east) -- ++(0.35,0) |- (r2.west);
+    \draw[arr] (eng.east)  -- ++(0.55,0) |- (r1.west);
+    \draw[arr] (eng.east)  -- ++(0.55,0) |- (r3.west);
+    \draw[arr] (eng.east)  -- ++(0.55,0) |- (r4.west);
+
+    \node[train, minimum height=2.48cm] (loop) at (11.7, 0) {
+      \textbf{训练与测试流程 (Python)}\\[2pt]
+      1. Rapfi 自对弈生成百万局面\\
+      2. 筛选易错局面重新标注\\
+      3. 训练 NNUE 并导出查找表\\
+      4. Python / C++ / WASM 结果比对\\
+      5. 固定开局互换黑白对局测试
+    };
+    \draw[arr] (r4.east) -- (loop.west |- r4.east);
+    \draw[arr, dashed] (loop.south) -- ++(0,-0.32) -| node[pos=0.28, fill=white, inner sep=1.5pt, font=\tiny, color=Muted]{导出模型权重 \code{weights.gnn}} (eng.south);
+  \end{tikzpicture}
+  \caption{项目模块结构与四个运行入口}
+\end{figure}
+
+\subsection*{2.\enspace 网页对弈模式与双人联机}
+网页支持 15×15 和 20×20 两种棋盘尺寸，规则可选自由五子棋或标准五子棋。本地提供两人同机对弈、人机对弈和机机自动对弈三种模式；机机模式可以分别设置黑白双方每步的思考时间，支持随时暂停、单步推进、悔棋以及导出棋谱。打开分析窗口可以查看上一步棋的搜索深度、访问节点数量、评估分数和主变化序列。联机模式基于 Fastify WebSocket 实现，支持创建 6 位房间号邀请好友，或者按棋盘尺寸与规则随机匹配对手；对局过程支持认输和经对方确认的悔棋，客户端通过本地保存的会话凭证在页面刷新或网络重连后自动回到原来的座位。
+
+\begin{figure}[H]
+  \centering
+  \setlength{\fboxsep}{1.5pt}\setlength{\fboxrule}{0.45pt}
+  \begin{subfigure}[b]{0.265\linewidth}
+    \centering
+    \fcolorbox{Line}{white}{\includegraphics[height=4.0cm, keepaspectratio]{figures/hook.png}}
+    \caption{人机对弈与分析窗口}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.265\linewidth}
+    \centering
+    \fcolorbox{Line}{white}{\includegraphics[height=4.0cm, keepaspectratio]{figures/modes.png}}
+    \caption{20×20 机机模式暂停与单步}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.44\linewidth}
+    \centering
+    \fcolorbox{Line}{white}{\includegraphics[width=0.96\linewidth, height=4.0cm, keepaspectratio]{figures/online.png}}
+    \caption{双窗口房间号联机对弈}
+  \end{subfigure}
+  \caption{网页端界面截图}
+\end{figure}
+
+\newpage
+% ------------------------- 第 2 页 -------------------------
+
+\subsection*{3.\enspace 基于局部查找表的 NNUE 评估网络}
+局面评估采用面向五子棋设计的双头 NNUE 网络（\code{line11-dual-v1}）。每个交叉点提取横向、纵向和两条斜线方向前后各 5 格的棋形，训练阶段使用 5 层一维卷积提取局部特征，导出模型时将所有合法棋形预先计算并保存为 397,488 项 \code{int16} 查找表。搜索过程中每次落子或悔棋，只需按照查表结果更新落子点附近的黑白双方视角特征与 $3\times 3$ 局部卷积：
+\[
+  h' = h + \sum_{(q,d)\in\mathcal{N}_{11}(p)}\bigl(\Phi[c'_d(q)] - \Phi[c_d(q)]\bigr)
+\]
+网络同时输出胜、和、负概率（用于换算局面分数）与各候选落点的排序分数，输入特征中包含棋盘尺寸比例（\code{size/20}），因此同一份模型权重可以同时用于 15×15 和 20×20 棋盘。所有层的权重与激活值均量化为整数运算，经测试核对，模型在 Python 参考实现、原生 C++ 与网页 WASM 上的输出结果完全一致。
+
+\subsection*{4.\enspace 威胁维护、VCF 连续冲四搜索与 LMR}
+搜索引擎基于迭代加深 PVS 与 4\,MiB 置换表，并在落子与悔棋时同步维护双方的成五点、冲四点和活三点：轮到己方存在成五点时直接获胜；对方存在唯一成五点时强制防守，可以超过设定的搜索深度继续延伸；对方形成活三时，候选范围缩小为己方的冲四走法以及能够消除该活三的防守走法。搜索到达叶节点时，若己方存在冲四点则启动限制节点数量的 VCF 搜索（默认上限为 1,024 个攻击节点、32 手）。当搜索深度不小于 3 层时，排在第 3 个之后的普通候选落点使用 LMR（缩减层数 $\Delta d = 0.25 + \ln d\cdot\ln i$）先减少层数进行试探，若得分超过当前窗口下界，再按原始深度重新搜索。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\linewidth]{figures/vcf_boards.png}
+  \caption{实测棋局对比：黑棋落子 G10 后已形成两路必胜。搜索深度设为 2 层时，未启用 VCF 的版本评分为 $+15$（访问 68 个节点）；启用 VCF 后访问 157 个节点便找到了连成五子的获胜走法。}
+\end{figure}
+
+\subsection*{5.\enspace 训练数据构建与配对测试}
+训练数据由开源引擎 Rapfi 通过自对弈生成，剔除旋转与镜像对称的重复棋盘后保留了 100 万个以上不同局面，并补充了 \code{MultiPV=4} 多候选落点评分数据；此外还通过当前模型的自对弈筛选出前后评分大幅波动的易错局面，交给 Rapfi 重新计算分数后加入训练集。训练程序支持 CPU、Intel XPU 和 CUDA。每次更换模型或修改搜索逻辑，均在预先固定的开局集上互换黑白进行配对比赛，通过统计检验后再合入主分支：
+
+\begin{table}[H]
+  \centering
+  \caption{各阶段配对对局测试与跨平台一致性核对结果}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.13}
+  \begin{tabularx}{\linewidth}{@{}p{2.95cm} p{3.75cm} X p{3.95cm}@{}}
+    \toprule
+    \textbf{改动内容} & \textbf{测试条件（互换黑白）} & \textbf{测试结果} & \textbf{检验说明} \\
+    \midrule
+    NNUE v3 模型训练 & 32 组测试开局（64 盘），每步 3 秒 & \textbf{61 胜 0 和 3 负} & 符号检验 $p=1.86\times 10^{-9}$ \\
+    接入 VCF 搜索 & 8 组开局（16 盘），每步 0.3 秒 & \textbf{15 胜 0 和 1 负} & G10 局面在 2 层深度下用 157 节点算出胜着 \\
+    活三过滤与 LMR & 256 组开局，每步 1 秒 & \textbf{168 胜 19 和 125 负} & 通过 SPRT 检验，提升约 $+48\text{ Elo}$ \\
+    LMR 参数调整 & 每步限制 50 万节点，分轮对比 & 调整除数与基数的默认参数 & 三轮测试依次提升 $+55$、$+66$、$+33\text{ Elo}$ \\
+    跨平台数值核对 & 15×15 与 20×20 测试局面 & Python / C++ / WASM 逐项比对 & 前向推理输出与悔棋还原结果完全一致 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+\label{end:part1}
+\clearpage
+
+% ==============================================================================
+% 第二部分：组员工作亮点和贡献（第 3 页）
+% ==============================================================================
+\section*{组员工作与贡献}
+
+\begin{tcolorbox}[hairline, title={\MemberA\quad C++ 核心引擎、战术搜索与对局评测}]
+\small
+主要负责 \fpath{engine/}、\fpath{apps/gomocup/} 以及 \fpath{tools/} 目录下的对局评测工具：
+\begin{itemize}
+  \item 编写 \code{gomoku\_game} 规则库与 \code{gomoku\_engine} 搜索框架，支持 15×15 和 20×20 棋盘下的自由五子棋与标准五子棋规则、Zobrist 哈希、迭代加深 PVS 搜索与置换表，完成 Gomocup 独立比赛程序的构建与打包。
+  \item 在搜索引擎中加入成五点、冲四点和活三点的局部更新逻辑，实现成五威胁下的强制防守延伸、活三防守过滤，以及叶节点限制节点数量的 VCF 搜索，并处理好搜索中断退出时的棋盘与评估状态恢复。
+  \item 编写多进程配对评测脚本（支持固定节点上限与 SPRT 提前停止条件），完成活三过滤和 LMR 参数的对比实验（在 256 组开局测试中提升约 48 Elo）。
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[hairline, title={\MemberB\quad NNUE 网络设计、数据生成与整数量化导出}]
+\small
+主要负责 \fpath{training/}、\fpath{models/} 以及 \fpath{engine/eval/} 目录：
+\begin{itemize}
+  \item 设计 \code{line11-dual-v1} 网络结构与查找表展开方案，实现落子和悔棋时的局部特征更新，并在网络输入中加入棋盘尺寸比例，使同一份模型权重能够同时用于 15×15 和 20×20 棋盘。
+  \item 编写百万局面去重采集脚本，接入 Rapfi 多候选落点标注与易错局面筛选重新标注流程，在 Intel Arc 显卡上完成模型训练与 64 盘独立晋级测试（取得 61 胜 3 负）。
+  \item 设计 \code{.gnn} 模型文件的二进制格式与整数运算规则，编写 Python 整数参考实现以及 C++ 与 WASM 端的加载推理代码，验证三个平台的输出结果完全一致。
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[hairline, title={\MemberC\quad 网页前端、WASM 接入、双人联机与构建部署}]
+\small
+主要负责 \fpath{apps/web/}、\fpath{apps/server/}、\fpath{adapters/}、\fpath{apps/desktop/} 与自动化构建脚本：
+\begin{itemize}
+  \item 完成 C++ 引擎到 WebAssembly 的编译封装，在浏览器 Web Worker 线程中实现模型权重的下载、完整性校验与本地缓存，并处理暂停、重新开局和悔棋时的线程终止逻辑。
+  \item 开发 React 网页对弈界面（支持两人同机、人机、机机三种模式，暂停与单步控制，分析窗口以及棋谱导出功能）和 Tkinter 桌面调试界面。
+  \item 基于 Fastify WebSocket 实现双人联机服务端与前端页面（包含 6 位房间号、随机匹配、经对方确认的悔棋协商、断线自动重连），配置 GitHub Actions 自动测试、Pages 部署与演示视频生成脚本。
+\end{itemize}
+\end{tcolorbox}
+\label{end:part2}
+\clearpage
+
+% ==============================================================================
+% 第三部分：AI 辅助说明及主要 MD 文档（第 4 页起）
+% ==============================================================================
+\section*{AI 辅助说明及主要设计文档}
+
+\subsection*{1.\enspace AI 使用情况与所用模型}
+{\sloppy 项目各模块的代码编写、测试脚本以及演示视频和报告排版均使用了 AI 工具辅助，所用模型包括 \textbf{\AIModelsUsed}。具体涉及：C++ 规则库与搜索引擎实现、Python 数据处理与 PyTorch 训练导出脚本、React 网页界面与 WebSocket 联机服务、跨平台一致性测试以及 CI 自动构建配置。开发过程中先通过下面的 Markdown 设计文档约定好各模块的接口边界、文件格式与测试条件，再交由模型按照文档实现并运行自动化测试加以验证。\par}
+
+\subsection*{2.\enspace 主要 Markdown 设计文档}
+
+\begin{tcolorbox}[hairline, title={\fpath{docs/architecture.md} —— 工程结构与运行入口}]
+\small
+CMake 编译生成 \code{gomoku\_game}（负责棋盘规则、局面表示与哈希计算）和 \code{gomoku\_engine}（负责博弈搜索与局面评估）两个 C++ 核心库，向上链接成四个程序入口：网页端 Web Worker 加载的 \code{gomoku-wasm}、联机服务端判定胜负使用的 \code{referee.wasm}、桌面端与采样脚本调用的 JSON Lines 本地进程 \code{gomoku-worker}，以及参加 Gomocup 比赛的独立程序 \code{pbrain-gomoku}。协议编解码与界面状态管理均放在外层适配目录中，底层核心库对外提供规则与搜索头文件。\\[4pt]
+网页端的本地对局流程由 \code{MatchController} 统一调度，开局、落子和悔棋均调用 WASM 规则接口进行判定。浏览器下载模型权重后先校验完整的 SHA-256 摘要，校验通过后存入浏览器的 Cache Storage 缓存；当玩家点击暂停、重新开始或悔棋时，前端会终止当前正在运行搜索的 Worker 线程。
+\end{tcolorbox}
+
+\begin{tcolorbox}[hairline, title={\fpath{docs/nnue-design.md} \& \fpath{models/line11-format.md} —— 评估网络与模型文件格式}]
+\small
+网络对棋盘上的每个交叉点提取横向、纵向和两条斜线方向前后各 5 格的棋形特征，棋盘外部的位置单独编码为边界类别。训练阶段使用 5 层无补边的一维卷积网络提取局部棋形特征；导出模型时枚举全部合法棋形，将卷积计算结果预先生成两套共 397,488 项 \code{int16} 查找表。推理阶段同时维护黑方与白方两个视角的特征状态，每次落子或悔棋时根据查找表更新受影响的局部区域，再经过 $3\times 3$ 逐通道卷积、全盘平均池化与九宫格区域池化，结合当前行棋方标记与棋盘尺寸比例（\code{size/20}），分别计算胜、和、负三个概率分量以及各候选落点的排序分数。\\[4pt]
+模型权重与激活值按照固定比例缩放为整数，线性层采用 \code{int64} 整数累加。导出的 \code{.gnn} 模型文件以 56 字节的固定文件头开始（记录网络通道参数与支持的棋盘尺寸掩码），随后按固定顺序连续存放 14 个 \code{int16} 数组。新导出的模型在发布前需要通过 Python 整数参考实现、原生 C++ 与网页 WASM 三端的一致性测试。
+\end{tcolorbox}
+
+\begin{tcolorbox}[hairline, title={\fpath{docs/tactical-search.md} —— 威胁判断、VCF 搜索与 LMR}]
+\small
+搜索引擎在落子与悔棋时同步更新经过该位置的横向、纵向和两条斜线，维护黑白双方的成五点、冲四点和活三点。每个搜索节点按固定顺序处理：（1）轮到己方存在成五点时直接返回获胜落点；（2）对方同时存在两个及以上成五点且己方无法先行连成五子时判定为必败；（3）对方存在唯一成五点时只搜索这一步防守走法，即使已经达到设定的搜索深度也继续向下延伸；（4）对方形成活三时，候选范围缩小为己方的冲四走法以及试走后能够消除该活三的防守走法；（5）搜索到达叶节点且己方存在冲四点时，执行限制节点数量的 VCF 连续冲四搜索（默认上限为 1,024 个攻击节点、延伸 32 手），搜索结束或达到上限退出时完整恢复棋盘、威胁记录与 NNUE 评估状态。对于深度 $d\ge 3$ 的节点，排在第 3 个之后的普通候选落点采用 LMR（缩减层数 $\Delta d = 0.25 + \ln d\cdot\ln i$）先进行浅层搜索，若搜索得分超过当前窗口下界，再按原始深度重新搜索。
+\end{tcolorbox}
+
+\begin{tcolorbox}[hairline, title={\fpath{docs/online.md} —— 双人联机协议}]
+\small
+双人联机服务运行在 Fastify 的 \code{/ws} WebSocket 路由上，服务端在进程内加载 \code{gomoku-engine.wasm} 校验每一步落子的合法性与对局胜负结果。客户端建立连接后可以创建 6 位房间号（剔除容易混淆的字符 \code{0}、\code{1}、\code{I}、\code{O}）发送给好友加入，也可以按照棋盘尺寸和规则进入匹配队列等待随机配对。对局过程支持认输与悔棋：发起悔棋后需要等待对方确认，若对方已经接着落下一子，同意悔棋时会一并退回两手棋；在对方确认之前如果任意一方继续落子，则自动取消本次悔棋请求。服务端在握手成功时向客户端下发会话凭证并保存在浏览器本地，页面刷新或网络中断重连后可凭该凭证回到原来的房间与黑白座位。
+\end{tcolorbox}
+
+\end{document}

@@ -234,7 +234,47 @@ def render_all() -> dict[str, Any]:
         sid = scene["id"]
         kind = scene["kind"]
 
-        if kind == "live":
+        if kind == "sequence":
+            for part in scene["parts"]:
+                pname = part["name"]
+                pkind = part["kind"]
+                out_mp4 = SCENES_DIR / f"{sid}__{pname}.mp4"
+                if pkind == "live":
+                    clip_info = clip_events[part["clip"]]
+                    stones = _fit_live_clip(
+                        Path(clip_info["path"]),
+                        out_mp4,
+                        int(part["frames"]),
+                        fps,
+                        clip_info["stones"],
+                        float(part["start_sec"]),
+                    )
+                    all_stone_times.extend(stones)
+                elif pkind == "stage":
+                    smode = part["stage_mode"]
+                    stage_tasks.append(
+                        {
+                            "label": f"{sid}__{pname}",
+                            "mode": smode,
+                            "title": part.get("title", ""),
+                            "ui": scene["ui"],
+                            "frames": int(part["frames"]),
+                            "fps": fps,
+                            "logical_w": logical_w,
+                            "logical_h": logical_h,
+                            "dsf": dsf,
+                            "out_mp4": str(out_mp4),
+                        }
+                    )
+                    if smode == "closing":
+                        c_start = float(part["start_sec"])
+                        for i in range(5):
+                            all_stone_times.append(round(c_start + 0.35 + i * 0.20, 3))
+                ordered_chunks.append(
+                    {"id": f"{sid}__{pname}", "path": str(out_mp4), "frames": part["frames"]}
+                )
+
+        elif kind == "live":
             clip_info = clip_events[scene["clip"]]
             out_mp4 = SCENES_DIR / f"{sid}.mp4"
             stones = _fit_live_clip(
@@ -247,45 +287,6 @@ def render_all() -> dict[str, Any]:
             )
             all_stone_times.extend(stones)
             ordered_chunks.append({"id": sid, "path": str(out_mp4), "frames": scene["frames"]})
-
-        elif kind == "split_live_stage":
-            part_live = scene["parts"][0]
-            part_stage = scene["parts"][1]
-            clip_info = clip_events[scene["clip"]]
-
-            out_live = SCENES_DIR / f"{sid}__live.mp4"
-            stones = _fit_live_clip(
-                Path(clip_info["path"]),
-                out_live,
-                int(part_live["frames"]),
-                fps,
-                clip_info["stones"],
-                float(part_live["start_sec"]),
-            )
-            all_stone_times.extend(stones)
-            ordered_chunks.append(
-                {"id": f"{sid}__live", "path": str(out_live), "frames": part_live["frames"]}
-            )
-
-            out_stage = SCENES_DIR / f"{sid}__stage.mp4"
-            stage_tasks.append(
-                {
-                    "label": f"{sid}__stage",
-                    "mode": scene["stage_mode"],
-                    "title": scene["title"],
-                    "ui": scene["ui"],
-                    "frames": int(part_stage["frames"]),
-                    "fps": fps,
-                    "logical_w": logical_w,
-                    "logical_h": logical_h,
-                    "dsf": dsf,
-                    "out_mp4": str(out_stage),
-                }
-            )
-            all_stone_times.append(round(float(part_stage["start_sec"]) + 0.2, 3))
-            ordered_chunks.append(
-                {"id": f"{sid}__stage", "path": str(out_stage), "frames": part_stage["frames"]}
-            )
 
         elif kind == "stage":
             out_mp4 = SCENES_DIR / f"{sid}.mp4"
@@ -307,57 +308,13 @@ def render_all() -> dict[str, Any]:
 
             s_start = float(scene["start_sec"])
             s_dur = float(scene["duration_sec"])
-            if scene["stage_mode"] == "nnue_line11":
-                all_stone_times.append(round(s_start + 1.2, 3))
+            if scene["stage_mode"] in ("nnue_line11", "nnue_perf"):
+                all_stone_times.append(round(s_start + 1.0, 3))
             elif scene["stage_mode"] == "tactical_vcf":
-                vcf_start = max(4.5, s_dur * 0.32)
-                all_stone_times.append(round(s_start + 1.4, 3))
+                vcf_start = max(3.6, s_dur * 0.28)
+                all_stone_times.append(round(s_start + 1.2, 3))
                 for step_i in range(1, 7):
-                    all_stone_times.append(round(s_start + vcf_start + step_i * 0.85, 3))
-
-        elif kind == "split_stage":
-            p_verify, p_close = scene["parts"][0], scene["parts"][1]
-            out_verify = SCENES_DIR / f"{sid}__verify.mp4"
-            out_close = SCENES_DIR / f"{sid}__closing.mp4"
-
-            stage_tasks.append(
-                {
-                    "label": f"{sid}__verify",
-                    "mode": scene["stage_mode"],
-                    "title": scene["title"],
-                    "ui": scene["ui"],
-                    "frames": int(p_verify["frames"]),
-                    "fps": fps,
-                    "logical_w": logical_w,
-                    "logical_h": logical_h,
-                    "dsf": dsf,
-                    "out_mp4": str(out_verify),
-                }
-            )
-            stage_tasks.append(
-                {
-                    "label": f"{sid}__closing",
-                    "mode": scene["closing_mode"],
-                    "title": "",
-                    "ui": scene["ui"],
-                    "frames": int(p_close["frames"]),
-                    "fps": fps,
-                    "logical_w": logical_w,
-                    "logical_h": logical_h,
-                    "dsf": dsf,
-                    "out_mp4": str(out_close),
-                }
-            )
-            c_start = float(p_close["start_sec"])
-            for i in range(5):
-                all_stone_times.append(round(c_start + 0.4 + i * 0.22, 3))
-
-            ordered_chunks.append(
-                {"id": f"{sid}__verify", "path": str(out_verify), "frames": p_verify["frames"]}
-            )
-            ordered_chunks.append(
-                {"id": f"{sid}__closing", "path": str(out_close), "frames": p_close["frames"]}
-            )
+                    all_stone_times.append(round(s_start + vcf_start + step_i * 0.72, 3))
 
     _ensure_mathjax()
     with ThreadPoolExecutor(max_workers=4) as pool:

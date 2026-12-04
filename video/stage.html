@@ -51,7 +51,7 @@
         font-weight: 600;
         letter-spacing: -0.02em;
         color: var(--ink);
-        margin: 0 0 36px 0;
+        margin: 0 0 34px 0;
       }
       .mono {
         font-family: var(--mono);
@@ -88,7 +88,6 @@
       const easeOut = (t) => 1 - Math.pow(1 - clamp01(t), 3);
       const prog = (t, start, dur) => easeOut((t - start) / Math.max(0.001, dur));
 
-      // Cache compiled MathJax SVG nodes and animate individual glyphs Manim-style.
       const TEX_CACHE = new Map();
       function getCompiledTex(latex, display) {
         const key = (display ? "D:" : "I:") + latex;
@@ -315,45 +314,10 @@
         const ui = CURRENT.ui || {};
         const title = CURRENT.title || "";
 
-        if (mode === "hook_xray") {
-          const rows = ui.rows || [];
-          const boardHtml = renderBoardSVG({
-            size: 15,
-            width: 560,
-            black: ["H8", "G7", "J8", "F6", "K9"],
-            white: ["J9", "H7", "G8", "J7"],
-            accentMove: { pt: "H9", color: "white", label: "10", ring: "#2563eb" },
-            dropProgress: prog(t, 0.2, 0.5),
-          });
-          const rowsHtml = rows
-            .map((row, i) => {
-              const p = prog(t, 0.35 + i * 0.55, 0.9);
-              return `
-                <div style="padding: 26px 4px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; opacity: ${Math.min(1, p * 1.4)};">
-                  <span class="mono muted" style="font-size: 17px;">${row.key}</span>
-                  ${texWrite(row.tex, p, { display: false, sizePx: 20 })}
-                </div>
-              `;
-            })
-            .join("");
-
-          return commitHtml(`
-            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.4)}">${title}</h1>
-            <div style="display: grid; grid-template-columns: 580px 1fr; gap: 84px; align-items: center; height: 740px;">
-              <div style="display: grid; place-items: center; opacity: ${prog(t, 0.1, 0.5)};">
-                ${boardHtml}
-              </div>
-              <div style="display: flex; flex-direction: column; border-top: 1px solid var(--line);">
-                ${rowsHtml}
-              </div>
-            </div>
-          `);
-        }
-
         if (mode === "architecture") {
           const targets = ui.targets || [];
-          const coreP = prog(t, 0.15, 0.7);
-          const safetyP = prog(t, Math.max(2.5, dur * 0.48), 1.8);
+          const coreP = prog(t, 0.1, 0.55);
+          const safetyP = prog(t, Math.max(1.8, dur * 0.36), 1.6);
           const positions = [
             { x: 1180, y: 90 },
             { x: 1180, y: 245 },
@@ -362,12 +326,12 @@
           ];
           const cyCore = 360;
           const startX = 690;
-          const showPulse = t < Math.max(12.0, dur * 0.48);
-          const pulse = (t * 0.6) % 1;
+          const showPulse = t < Math.max(5.0, dur * 0.52);
+          const pulse = (t * 0.7) % 1;
 
           const linesSvg = positions
             .map((pos, i) => {
-              const lp = prog(t, 0.75 + i * 0.35, 0.7);
+              const lp = prog(t, 0.35 + i * 0.2, 0.55);
               const endX = pos.x;
               const endY = pos.y + 38;
               const midX = (startX + endX) / 2;
@@ -393,7 +357,7 @@
 
           const targetNodes = targets
             .map((label, i) => {
-              const p = prog(t, 1.0 + i * 0.35, 0.6);
+              const p = prog(t, 0.5 + i * 0.2, 0.45);
               return `
                 <div class="hairline-box" style="position: absolute; left: 1180px; top: ${positions[i].y}px; width: 520px; height: 76px; padding: 0 28px; display: flex; align-items: center; opacity: ${p}; transform: translateX(${(1 - p) * 18}px);">
                   <span class="mono" style="font-size: 18px; font-weight: 500;">${label}</span>
@@ -403,7 +367,7 @@
             .join("");
 
           return commitHtml(`
-            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.4)}">${title}</h1>
+            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.35)}">${title}</h1>
             <div style="position: relative; width: 1728px; height: 820px;">
               <svg width="1728" height="820" style="position: absolute; inset: 0; pointer-events: none;">
                 ${linesSvg}
@@ -424,20 +388,18 @@
           `);
         }
 
-        if (mode === "nnue_line11") {
-          const dropT = prog(t, 1.2, 0.45);
-          const rayT = prog(t, 2.0, 0.9);
-          const boxT = prog(t, 4.5, 0.8);
-          const eqs = ui.equations || [];
-          const eqTimings = [
-            { start: 1.0, dur: 2.0 },
-            { start: Math.max(6.5, dur * 0.25), dur: 2.2 },
-            { start: Math.max(13.5, dur * 0.52), dur: 2.4 },
-          ];
+        if (mode === "nnue_perf") {
+          const dropT = prog(t, 1.0, 0.45);
+          const rayT = prog(t, 1.6, 0.8);
+          const boxT = prog(t, 3.0, 0.7);
+          const deltaP = prog(t, 1.8, 1.8);
+          const baseP = prog(t, Math.max(5.5, dur * 0.24), 1.4);
+          const optP = prog(t, Math.max(10.5, dur * 0.46), 1.6);
+          const exactP = prog(t, Math.max(16.5, dur * 0.72), 1.8);
 
           const boardHtml = renderBoardSVG({
             size: 15,
-            width: 620,
+            width: 520,
             black: ["G7", "J8", "H9", "F7"],
             white: ["H7", "G8", "J9", "G9"],
             accentMove: {
@@ -451,27 +413,38 @@
             box3x3: boxT > 0.01 ? { x: 7, y: 7, opacity: boxT } : null,
           });
 
-          const eqHtml = eqs
-            .map((latex, i) => {
-              const tm = eqTimings[i] || { start: 1.0 + i * 5.0, dur: 2.0 };
-              const p = prog(t, tm.start, tm.dur);
-              const border = i < eqs.length - 1 ? "border-bottom: 1px solid var(--line);" : "";
-              return `
-                <div style="padding: 42px 8px; ${border} display: flex; justify-content: center; align-items: center;">
-                  ${texWrite(latex, p, { display: true, sizePx: 23 })}
-                </div>
-              `;
-            })
-            .join("");
-
           return commitHtml(`
-            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.4)}">${title}</h1>
-            <div style="display: grid; grid-template-columns: 640px 1fr; gap: 68px; align-items: center; height: 760px;">
-              <div style="display: grid; place-items: center;">
+            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.35)}">${title}</h1>
+            <div style="display: grid; grid-template-columns: 580px 1fr; gap: 76px; align-items: center; height: 760px;">
+              <div style="display: flex; flex-direction: column; align-items: center; gap: 22px;">
                 ${boardHtml}
+                ${texWrite(ui.delta_tex, deltaP, { display: true, sizePx: 20 })}
               </div>
-              <div style="display: flex; flex-direction: column;">
-                ${eqHtml}
+              <div style="display: flex; flex-direction: column; gap: 46px;">
+                <div style="display: flex; flex-direction: column; gap: 32px; opacity: ${Math.min(1, baseP * 1.5)};">
+                  <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                      <span class="mono muted" style="font-size: 16px;">${ui.before_label || ""}</span>
+                      ${texWrite(ui.before_tex, baseP, { display: false, sizePx: 19 })}
+                    </div>
+                    <div style="width: 100%; height: 14px; background: var(--surface); border-radius: 7px; overflow: hidden; display: flex;">
+                      <div style="width: ${(57.5 * baseP).toFixed(1)}%; height: 100%; background: #8a8a8a;"></div>
+                      <div style="width: ${(42.5 * baseP).toFixed(1)}%; height: 100%; background: #d4d4d4;"></div>
+                    </div>
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 12px; opacity: ${Math.min(1, optP * 1.5)};">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                      <span class="mono" style="font-size: 16px; font-weight: 600;">${ui.after_label || ""}</span>
+                      ${texWrite(ui.after_tex, optP, { display: false, sizePx: 19 })}
+                    </div>
+                    <div style="width: 100%; height: 14px; background: var(--surface); border-radius: 7px; overflow: hidden;">
+                      <div style="width: ${(9.92 * optP).toFixed(2)}%; height: 100%; background: var(--blue);"></div>
+                    </div>
+                  </div>
+                </div>
+                <div style="border-top: 1px solid var(--line); padding-top: 40px; display: flex; justify-content: center;">
+                  ${texWrite(ui.exact_tex, exactP, { display: true, sizePx: 22 })}
+                </div>
               </div>
             </div>
           `);
@@ -506,7 +479,7 @@
             "L7",
             "K6",
           ];
-          const vcfStart = Math.max(4.5, dur * 0.32);
+          const vcfStart = Math.max(3.6, dur * 0.28);
           const vcfSeq = [
             { pt: "G10", color: "black", num: 25, ring: "#dc2626" },
             { pt: "E8", color: "white", num: 26 },
@@ -517,24 +490,24 @@
             { pt: "H6", color: "black", num: 31, ring: "#dc2626" },
           ];
           const stepsShown =
-            t < 1.4
+            t < 1.2
               ? 0
               : t < vcfStart
                 ? 1
-                : Math.min(vcfSeq.length, 1 + Math.floor((t - vcfStart) / 0.85));
-          const winT = prog(t, vcfStart + 5.3, 0.65);
+                : Math.min(vcfSeq.length, 1 + Math.floor((t - vcfStart) / 0.72));
+          const winT = prog(t, vcfStart + 4.5, 0.6);
 
           const leftBoard = renderBoardSVG({
             size: 15,
-            width: 500,
+            width: 495,
             black: blackBase,
             white: whiteBase,
-            sequence: t >= 1.4 ? [{ pt: "G10", color: "black", num: 25 }] : [],
-            seqCount: t >= 1.4 ? 1 : 0,
+            sequence: t >= 1.2 ? [{ pt: "G10", color: "black", num: 25 }] : [],
+            seqCount: t >= 1.2 ? 1 : 0,
           });
           const rightBoard = renderBoardSVG({
             size: 15,
-            width: 500,
+            width: 495,
             black: blackBase,
             white: whiteBase,
             sequence: vcfSeq,
@@ -543,95 +516,126 @@
             winLineProgress: winT,
           });
 
-          const leftP = prog(t, 1.6, 1.6);
-          const rightP = prog(t, vcfStart + 0.5, 1.8);
-          const lmrP = prog(t, Math.max(9.0, dur * 0.68), 2.0);
+          const leftP = prog(t, 1.4, 1.4);
+          const rightP = prog(t, vcfStart + 0.4, 1.6);
+          const lmrP = prog(t, Math.max(8.0, dur * 0.56), 1.6);
+          const sprtP = prog(t, Math.max(10.5, dur * 0.72), 1.6);
 
           return commitHtml(`
-            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.4)}">${title}</h1>
-            <div style="display: grid; grid-template-columns: 1fr 1px 1fr; gap: 40px; align-items: start; margin-top: 8px;">
-              <div style="display: flex; flex-direction: column; align-items: center; gap: 22px;">
+            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.35)}">${title}</h1>
+            <div style="display: grid; grid-template-columns: 1fr 1px 1fr; gap: 40px; align-items: start; margin-top: 6px;">
+              <div style="display: flex; flex-direction: column; align-items: center; gap: 20px;">
                 ${texWrite(ui.left_tex, leftP, { display: false, sizePx: 20 })}
                 ${leftBoard}
               </div>
-              <div style="width: 1px; height: 570px; background: var(--line); align-self: center;"></div>
-              <div style="display: flex; flex-direction: column; align-items: center; gap: 22px;">
+              <div style="width: 1px; height: 560px; background: var(--line); align-self: center;"></div>
+              <div style="display: flex; flex-direction: column; align-items: center; gap: 20px;">
                 ${texWrite(ui.right_tex, rightP, { display: false, sizePx: 20 })}
                 ${rightBoard}
               </div>
             </div>
-            <div style="margin-top: 34px; border-top: 1px solid var(--line); padding-top: 26px; display: flex; justify-content: center;">
-              ${texWrite(ui.lmr_tex, lmrP, { display: true, sizePx: 23 })}
+            <div style="margin-top: 32px; border-top: 1px solid var(--line); padding-top: 24px; display: grid; grid-template-columns: 1fr 1px 1fr; gap: 32px; align-items: center;">
+              <div style="display: flex; justify-content: center;">
+                ${texWrite(ui.lmr_tex, lmrP, { display: false, sizePx: 21 })}
+              </div>
+              <div style="width: 1px; height: 34px; background: var(--line);"></div>
+              <div style="display: flex; justify-content: center;">
+                ${texWrite(ui.sprt_tex, sprtP, { display: false, sizePx: 21 })}
+              </div>
             </div>
           `);
         }
 
-        if (mode === "verification_sprt") {
-          const exactP = prog(t, 0.5, 2.0);
-          const arenaP = prog(t, Math.max(2.6, dur * 0.22), 2.2);
-          const sprtEqP = prog(t, Math.max(4.5, dur * 0.36), 2.2);
-          const curveP = prog(t, Math.max(5.5, dur * 0.45), 2.6);
-          const h1P = prog(t, Math.max(6.2, dur * 0.52), 1.8);
+        if (mode === "training_multisize") {
+          const dataP = prog(t, 0.6, 1.8);
+          const rows = ui.rows || [];
+          const rowStarts = [
+            Math.max(6.5, dur * 0.34),
+            Math.max(10.5, dur * 0.54),
+            Math.max(15.0, dur * 0.75),
+          ];
 
-          const pts = [];
-          const totalPts = 36;
-          for (let i = 0; i <= totalPts; i++) {
-            const xNorm = i / totalPts;
-            // Curve starts low on the left (clear of sprt_tex) and crosses H1 on the right.
-            const yVal =
-              xNorm < 0.35
-                ? xNorm * 0.9 + Math.sin(i * 1.4) * 0.18
-                : 0.315 + (xNorm - 0.35) * 4.2 + Math.sin(i * 1.1) * 0.18;
-            const px = 40 + xNorm * 1640;
-            const py = 370 - Math.min(3.12, Math.max(-0.3, yVal)) * 75.4;
-            pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
-          }
-          const shownCount = Math.max(2, Math.round(curveP * pts.length));
-          const polyPts = pts.slice(0, shownCount).join(" ");
-          const lastPt = pts[shownCount - 1].split(",");
+          // Forest plot domain: [-140, +100] Elo mapped to [0, 820] px
+          const eloToX = (elo) => ((elo + 140) / 240) * 820;
+          const zeroX = eloToX(0).toFixed(1);
+
+          const rowsHtml = rows
+            .map((r, i) => {
+              const p = prog(t, rowStarts[i] || 5 + i * 4, 1.3);
+              const xMid = eloToX(r.mid);
+              const xLo = xMid + (eloToX(r.lo) - xMid) * p;
+              const xHi = xMid + (eloToX(r.hi) - xMid) * p;
+              return `
+                <div style="display: grid; grid-template-columns: 380px 840px 1fr; gap: 36px; align-items: center; padding: 28px 0; border-bottom: 1px solid var(--line); opacity: ${Math.min(1, p * 1.5)};">
+                  <span class="mono" style="font-size: 17px; color: var(--ink);">${r.label}</span>
+                  <svg width="840" height="44" viewBox="0 0 840 44" style="overflow: visible;">
+                    <line x1="0" y1="22" x2="820" y2="22" stroke="#efefef" stroke-width="1" />
+                    <line x1="${zeroX}" y1="2" x2="${zeroX}" y2="42" stroke="#b8b8b8" stroke-width="1.2" stroke-dasharray="4 3" />
+                    <line x1="${xLo.toFixed(1)}" y1="22" x2="${xHi.toFixed(1)}" y2="22" stroke="${r.color}" stroke-width="2.6" stroke-linecap="round" />
+                    <line x1="${xLo.toFixed(1)}" y1="14" x2="${xLo.toFixed(1)}" y2="30" stroke="${r.color}" stroke-width="2" />
+                    <line x1="${xHi.toFixed(1)}" y1="14" x2="${xHi.toFixed(1)}" y2="30" stroke="${r.color}" stroke-width="2" />
+                    <circle cx="${xMid.toFixed(1)}" cy="22" r="5.5" fill="${r.color}" />
+                  </svg>
+                  <div style="display: flex; justify-content: flex-end;">
+                    ${texWrite(r.note_tex, p, { display: false, sizePx: 20 })}
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
 
           return commitHtml(`
-            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.4)}">${title}</h1>
-            <div style="display: grid; grid-template-columns: 1fr 1px 1fr; gap: 40px; align-items: center; padding: 18px 0 42px; border-bottom: 1px solid var(--line);">
-              <div style="display: flex; justify-content: center;">
-                ${texWrite(ui.exact_tex, exactP, { display: true, sizePx: 23 })}
-              </div>
-              <div style="width: 1px; height: 64px; background: var(--line);"></div>
-              <div style="display: flex; justify-content: center;">
-                ${texWrite(ui.arena_tex, arenaP, { display: true, sizePx: 23 })}
-              </div>
+            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.35)}">${title}</h1>
+            <div style="padding: 16px 0 42px; border-bottom: 1px solid var(--line); display: flex; justify-content: center;">
+              ${texWrite(ui.data_tex, dataP, { display: true, sizePx: 23 })}
             </div>
-            <div style="position: relative; width: 1728px; height: 440px; margin-top: 34px;">
-              <div style="position: absolute; left: 40px; top: 4px; z-index: 2;">
-                ${texWrite(ui.sprt_tex, sprtEqP, { display: true, sizePx: 20 })}
+            <div style="margin-top: 34px; display: flex; flex-direction: column;">
+              <div style="display: grid; grid-template-columns: 380px 840px 1fr; gap: 36px; padding-bottom: 10px;">
+                <span></span>
+                <div style="position: relative; height: 22px;">
+                  <span class="mono muted" style="position: absolute; left: 0; font-size: 13px;">-140 Elo</span>
+                  <span class="mono muted" style="position: absolute; left: ${(eloToX(0) - 20).toFixed(1)}px; font-size: 13px;">0 (v3)</span>
+                  <span class="mono muted" style="position: absolute; left: 760px; font-size: 13px;">+100 Elo</span>
+                </div>
+                <span></span>
               </div>
-              <div style="position: absolute; left: 40px; top: 112px; z-index: 2;">
-                ${texWrite(ui.sprt_h1_tex, h1P, { display: false, sizePx: 18 })}
-              </div>
-              <svg width="1728" height="430" viewBox="0 0 1728 430" style="position: relative; z-index: 1;">
-                <line x1="40" y1="148" x2="1680" y2="148" stroke="#16a34a" stroke-width="1.4" stroke-dasharray="6 4" opacity="${Math.min(1, h1P * 1.4)}" />
-                <line x1="40" y1="370" x2="1680" y2="370" stroke="#cfcfcf" stroke-width="1" />
-                <text x="40" y="396" text-anchor="start" font-size="13" fill="#8a8a8a" font-family="Cascadia Mono, Consolas, monospace">0</text>
-                <text x="1680" y="396" text-anchor="end" font-size="13" fill="#8a8a8a" font-family="Cascadia Mono, Consolas, monospace">n = 156</text>
-                ${
-                  curveP > 0.01
-                    ? `<polyline points="${polyPts}" fill="none" stroke="#1c1c1c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" /><circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="5" fill="#16a34a" />`
-                    : ""
-                }
-              </svg>
+              ${rowsHtml}
+            </div>
+          `);
+        }
+
+        if (mode === "discipline") {
+          const gates = ui.gates || [];
+          const rowGap = gates.length === 2 ? Math.max(3.5, dur * 0.62) : Math.max(1.8, dur * 0.24);
+          const rowsHtml = gates
+            .map((g, i) => {
+              const p = prog(t, 0.4 + i * rowGap, 1.5);
+              return `
+                <div style="padding: 44px 8px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; opacity: ${Math.min(1, p * 1.4)};">
+                  <span class="mono muted" style="font-size: 18px;">${g.key}</span>
+                  ${texWrite(g.tex, p, { display: false, sizePx: 22 })}
+                </div>
+              `;
+            })
+            .join("");
+
+          return commitHtml(`
+            <h1 class="scene-title" style="opacity: ${prog(t, 0, 0.35)}">${title}</h1>
+            <div style="margin-top: 48px; border-top: 1px solid var(--line); display: flex; flex-direction: column;">
+              ${rowsHtml}
             </div>
           `);
         }
 
         if (mode === "closing") {
-          const gridP = prog(t, 0.1, 0.6);
+          const gridP = prog(t, 0.1, 0.5);
           const stones = [0, 1, 2, 3, 4].map((i) => ({
-            p: prog(t, 0.4 + i * 0.22, 0.35),
+            p: prog(t, 0.35 + i * 0.2, 0.32),
             cx: 40 + i * 45,
             cy: 220 - i * 45,
           }));
-          const lineP = prog(t, 1.5, 0.55);
-          const textP = prog(t, 0.9, 0.8);
+          const lineP = prog(t, 1.35, 0.5);
+          const textP = prog(t, 0.8, 0.7);
 
           const miniSvg = `
             <svg width="260" height="260" viewBox="0 0 260 260" style="opacity: ${gridP};">
@@ -655,7 +659,7 @@
             <div style="width: 100%; height: 840px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;">
               ${miniSvg}
               <div style="font-size: 52px; font-weight: 700; letter-spacing: -0.03em; opacity: ${textP}; transform: translateY(${(1 - textP) * 12}px);">${ui.closing_title || "Gomoku"}</div>
-              <div class="mono" style="font-size: 18px; color: var(--blue); opacity: ${prog(t, 1.3, 0.7)};">${ui.closing_repo || ""}</div>
+              <div class="mono" style="font-size: 18px; color: var(--blue); opacity: ${prog(t, 1.1, 0.6)};">${ui.closing_repo || ""}</div>
             </div>
           `);
         }
